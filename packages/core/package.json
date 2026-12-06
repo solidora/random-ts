@@ -27,7 +27,7 @@
   "author": "jaenyf",
   "repository": {
     "type": "git",
-    "url": "git@github.com:solidora/random-ts.git"
+    "url": "git+https://github.com/solidora/random-ts.git"
   },
   "files": [
     "dist"
