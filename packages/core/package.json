@@ -2,7 +2,7 @@
   "name": "@random-provider/core",
   "version": "0.0.0",
   "private": false,
-  "description": "Injectable randomness. Reproducible tests.",
+  "description": "Solid randomness. Own values. Better tests.",
   "keywords": [
     "dependency-injection",
     "deterministic",
@@ -19,15 +19,15 @@
     "typescript",
     "weighted-random"
   ],
-  "homepage": "https://github.com/jaenyf/random-provider#readme",
+  "homepage": "https://github.com/solidora/random-ts#readme",
   "bugs": {
-    "url": "https://github.com/jaenyf/random-provider/issues"
+    "url": "https://github.com/solidora/random-ts/issues"
   },
   "license": "MIT",
   "author": "jaenyf",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/jaenyf/random-provider.git"
+    "url": "git@github.com:solidora/random-ts.git"
   },
   "files": [
     "dist"
