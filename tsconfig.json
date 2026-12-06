@@ -7,8 +7,8 @@
     "esModuleInterop": true,
     "skipLibCheck": true,
     "paths": {
-      "@random-provider/*/deterministic": ["./packages/*/src/deterministic"],
-      "@random-provider/*": ["./packages/*/src"]
+      "@solidora/random/deterministic": ["./packages/core/src/deterministic"],
+      "@solidora/random": ["./packages/core/src"]
     }
   },
   "include": ["*.ts", "scripts/**/*.ts"]

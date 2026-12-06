@@ -118,7 +118,7 @@ jobs:
           cache-toolchain: true
           cache-save: false
           registry-url: "https://registry.npmjs.org"
-          scope: "@random-provider"
+          scope: "@solidora"
           cache: false
           run-install: false
 
@@ -152,7 +152,7 @@ jobs:
           cache-toolchain: true
           cache-save: false
           registry-url: "https://registry.npmjs.org"
-          scope: "@random-provider"
+          scope: "@solidora"
           cache: false
           run-install: false
 

@@ -1,11 +1,11 @@
 # Random-Provider
 
-[![npm](https://img.shields.io/npm/v/@random-provider%2Fcore.svg?cacheSeconds=43200)](https://www.npmjs.com/package/@random-provider/core)
-[![jsr](https://img.shields.io/jsr/v/@random-provider/core?cacheSeconds=43200)](https://jsr.io/@random-provider/core)
-[![check](https://github.com/jaenyf/random-provider/actions/workflows/check.yml/badge.svg)](https://github.com/jaenyf/random-provider/actions/workflows/check.yml)
-[![codecov](https://codecov.io/gh/jaenyf/random-provider/graph/badge.svg)](https://codecov.io/gh/jaenyf/random-provider)
-[![dependencies](https://img.shields.io/badge/dependencies-0-brightgreen?cacheSeconds=43200)](https://www.npmjs.com/package/@random-provider/core?activeTab=dependencies)
-[![license](https://img.shields.io/npm/l/@random-provider/core?cacheSeconds=43200)](https://github.com/jaenyf/random-provider/blob/main/LICENSE)
+[![npm](https://img.shields.io/npm/v/@solidora%2Frandom.svg?cacheSeconds=43200)](https://www.npmjs.com/package/@solidora/random)
+[![jsr](https://img.shields.io/jsr/v/@solidora/random?cacheSeconds=43200)](https://jsr.io/@solidora/random)
+[![check](https://github.com/solidora/random-ts/actions/workflows/check.yml/badge.svg)](https://github.com/solidora/random-ts/actions/workflows/check.yml)
+[![codecov](https://codecov.io/gh/solidora/random-ts/graph/badge.svg)](https://codecov.io/gh/solidora/random-ts)
+[![dependencies](https://img.shields.io/badge/dependencies-0-brightgreen?cacheSeconds=43200)](https://www.npmjs.com/package/@solidora/random?activeTab=dependencies)
+[![license](https://img.shields.io/npm/l/@solidora/random?cacheSeconds=43200)](https://github.com/solidora/random-ts/blob/main/LICENSE)
 
 Random-Provider makes randomness an injectable dependency. Code that draws a number, picks an item, shuffles a list or rolls for an event receives a provider instead of calling `Math.random()`. Random or Pseudo-random in production. Deterministic in tests.
 
@@ -16,17 +16,17 @@ Zero runtime dependencies, ESM and CommonJS, tree-shakable, for Node, browsers, 
 ## Install
 
 ```bash
-npm install @random-provider/core
+npm install @solidora/random
 ```
 
 ```bash
-deno add jsr:@random-provider/core
+deno add jsr:@solidora/random
 ```
 
 ## Quick start
 
 ```ts
-import { createRandomProvider, type IRandomPicker } from "@random-provider/core";
+import { createRandomProvider, type IRandomPicker } from "@solidora/random";
 
 class LootTable {
   constructor(private readonly random: IRandomPicker) {}
@@ -46,7 +46,7 @@ const loot = new LootTable(createRandomProvider().create());
 ```
 
 ```ts
-import { createRandomProvider } from "@random-provider/core/deterministic";
+import { createRandomProvider } from "@solidora/random/deterministic";
 
 const loot = new LootTable(createRandomProvider().asFixed().withPickedIndex(2).create());
 expect(loot.drop()).toBe("epic");
@@ -124,7 +124,7 @@ if (random.happens({ probability: errorRate })) simulateFailure(); // a computed
 When a component only needs one kind of draw, it can depend on a plain function instead of a provider. Production wraps a provider call, and a test passes the value it wants:
 
 ```ts
-import { createRandomProvider } from "@random-provider/core";
+import { createRandomProvider } from "@solidora/random";
 
 class Board {
   constructor(private readonly rollDice: () => number) {}
@@ -144,7 +144,7 @@ expect(new Board(() => 4).move(10)).toBe(14);
 If the component should keep the range itself, it can depend on `IRandomNumberGenerator` instead. The test then injects a fixed provider, which also checks that the scripted value fits the range:
 
 ```ts
-import type { IRandomNumberGenerator } from "@random-provider/core";
+import type { IRandomNumberGenerator } from "@solidora/random";
 
 class Board {
   constructor(private readonly random: IRandomNumberGenerator) {}
@@ -154,14 +154,14 @@ class Board {
   }
 }
 
-// In a test, with createRandomProvider from "@random-provider/core/deterministic":
+// In a test, with createRandomProvider from "@solidora/random/deterministic":
 const board = new Board(createRandomProvider().asFixed().withGeneratedValue(4).create());
 expect(board.move(10)).toBe(14);
 ```
 
 ## Deterministic providers
 
-`@random-provider/core/deterministic` builds providers that always give the same values. That includes pseudo-random seeded provider.  
+`@solidora/random/deterministic` builds providers that always give the same values. That includes pseudo-random seeded provider.  
 It can suit production code that must be reproducible, such as games, simulations or procedural content.
 
 ### Fixed and sequential
@@ -180,7 +180,7 @@ A fixed provider returns its value on every call. A sequential one returns its v
 `create()` returns exactly the roles you scripted: `withGeneratedValue()` alone gives an `IRandomNumberGenerator`, all four give an `IRandomProvider`. An unscripted method does not exist on the result, so calling it fails to compile.
 
 ```ts
-import { createRandomProvider } from "@random-provider/core/deterministic";
+import { createRandomProvider } from "@solidora/random/deterministic";
 
 const random = createRandomProvider()
   .asSequential()
@@ -204,7 +204,7 @@ A scripted value must be one the system provider could return for the same call,
 import {
   createRandomProvider,
   mulberry32PseudoRandomAlgorithm,
-} from "@random-provider/core/deterministic";
+} from "@solidora/random/deterministic";
 
 const random = createRandomProvider().asSeeded().withSeed(42).create();
 const level = createRandomProvider()
@@ -229,7 +229,7 @@ Builder methods come after `asFixed()`, `asSequential()` or `asSeeded()`, in any
 Randomness and time are both injected, so the test controls the delays exactly. This uses [Time-Provider](https://github.com/jaenyf/time-provider) for the waiting.
 
 ```ts
-import type { IRandomNumberGenerator } from "@random-provider/core";
+import type { IRandomNumberGenerator } from "@solidora/random";
 import type { ITimeProvider } from "@time-provider/core";
 
 export async function retry<T>(
@@ -252,8 +252,8 @@ export async function retry<T>(
 }
 ```
 
-In a test, `createRandomProvider().asSequential().withGeneratedValues([50, 100, 200]).create()` from `@random-provider/core/deterministic` scripts the three delays, and throws if one of them falls outside its cap.
+In a test, `createRandomProvider().asSequential().withGeneratedValues([50, 100, 200]).create()` from `@solidora/random/deterministic` scripts the three delays, and throws if one of them falls outside its cap.
 
 ## License
 
-[MIT](https://github.com/jaenyf/random-provider/blob/main/LICENSE)
+[MIT](https://github.com/solidora/random-ts/blob/main/LICENSE)

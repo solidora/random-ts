@@ -1,5 +1,5 @@
 {
-  "name": "random-provider",
+  "name": "random-ts",
   "private": true,
   "workspaces": [
     "packages/*"

@@ -314,7 +314,7 @@ function checkImport(
 }
 
 function main(): void {
-  const staging = mkdtempSync(join(tmpdir(), "random-provider-verify-"));
+  const staging = mkdtempSync(join(tmpdir(), "random-ts-verify-"));
   const stagingModules = join(staging, "node_modules");
   mkdirSync(stagingModules, { recursive: true });
 

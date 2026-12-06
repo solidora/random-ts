@@ -18,4 +18,4 @@ vp run ready   # build, check, verify-packages, test with 100% coverage
 
 ## License
 
-[MIT](https://github.com/jaenyf/random-provider/blob/main/LICENSE)
+[MIT](https://github.com/solidora/random-ts/blob/main/LICENSE)

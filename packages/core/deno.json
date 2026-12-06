@@ -1,5 +1,5 @@
 {
-  "name": "@random-provider/core",
+  "name": "@solidora/random",
   "version": "0.0.0",
   "exports": {
     ".": "./src/index.ts",

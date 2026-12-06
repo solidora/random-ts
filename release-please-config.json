@@ -14,8 +14,9 @@
   "packages": {
     "packages/core": {
       "release-type": "node",
-      "component": "core",
-      "initial-version": "0.1.0"
+      "component": "random",
+      "initial-version": "0.1.0",
+      "package-name": "@solidora/random"
     }
   }
 }
