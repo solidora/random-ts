@@ -5,7 +5,13 @@ export default defineConfig({
     "*": "vp check --fix",
   },
   fmt: {
-    ignorePatterns: ["dist/**", "**/CHANGELOG.md", "packages/*/deno.json"],
+    ignorePatterns: [
+      "dist/**",
+      "**/CHANGELOG.md",
+      "packages/*/deno.json",
+      // release-please rewrites its manifest in its own compact style.
+      ".release-please-manifest.json",
+    ],
   },
   lint: {
     jsPlugins: [{ name: "vite-plus", specifier: "vite-plus/oxlint-plugin" }],
