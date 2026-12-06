@@ -1,0 +1,48 @@
+import { defineConfig } from "vite-plus";
+
+export default defineConfig({
+  staged: {
+    "*": "vp check --fix",
+  },
+  fmt: {
+    ignorePatterns: ["dist/**", "**/CHANGELOG.md", "packages/*/deno.json"],
+  },
+  lint: {
+    jsPlugins: [{ name: "vite-plus", specifier: "vite-plus/oxlint-plugin" }],
+    rules: { "vite-plus/prefer-vite-plus-imports": "error" },
+    options: { typeAware: true, typeCheck: true },
+    ignorePatterns: ["dist/**"],
+  },
+  run: {
+    cache: true,
+    tasks: {
+      check: {
+        command: "vp check && vp run -r check",
+        cache: { input: [{ auto: true }, "!coverage/**"] },
+      },
+    },
+  },
+  resolve: {
+    tsconfigPaths: true,
+  },
+  test: {
+    reporters: ["default", "junit"],
+    outputFile: "test-report.junit.xml",
+    include: ["packages/**/*.test.ts"],
+    passWithNoTests: false,
+    coverage: {
+      provider: "v8",
+      reporter: ["json", "text", "lcov"],
+      clean: true,
+      reportsDirectory: "coverage",
+      include: ["packages/*/src/**"],
+      exclude: ["**/index.ts", "**/deterministic.ts"],
+      thresholds: {
+        lines: 100,
+        functions: 100,
+        branches: 100,
+        statements: 100,
+      },
+    },
+  },
+});

@@ -1,0 +1,161 @@
+name: Check
+
+on:
+  pull_request:
+    types: [opened, edited, reopened, synchronize]
+  push:
+    branches: "**"
+
+# A newer push/PR update makes the previous, still-running Check obsolete -
+# cancel it rather than let it finish for nothing. github.ref is already
+# unique per PR (refs/pull/N/merge) and per branch, so different PRs/branches
+# never share a group and always run independently.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  branchlint:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: voidzero-dev/setup-vp@cab1ab9eaff52d4857875f4f2c016e36af8f2c76 # v1.22.0
+        with:
+          node-version-file: ".node-version"
+          cache-toolchain: true
+          cache: true
+          cache-save: false
+      - run: vp install --frozen-lockfile
+      - if: github.event_name == 'push'
+        run: vpx validate-branch-name -t ${{ github.ref_name }}
+
+  commitlint:
+    # Enforces Conventional Commits
+    needs: branchlint
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+
+      - uses: voidzero-dev/setup-vp@cab1ab9eaff52d4857875f4f2c016e36af8f2c76 # v1.22.0
+        with:
+          node-version-file: ".node-version"
+          cache-toolchain: true
+          cache: true
+          cache-save: false
+
+      - run: vp install --frozen-lockfile
+
+      # Dependabot keeps editing a PR body after the PR is merged, and `edited` re-runs this
+      # workflow. By then the head branch is gone, so the base..head range no longer resolves
+      # and commitlint dies on a PR that merged cleanly. Only lint a PR that is still open.
+      - name: Lint commits (pull request range)
+        if: github.event_name == 'pull_request' && github.event.pull_request.state == 'open'
+        run: vpx commitlint --from ${{ github.event.pull_request.base.sha }} --to ${{ github.event.pull_request.head.sha }} --verbose
+
+      # A squash-merge uses the PR title as the final commit message on main - release-please reads that message to classify the change.
+      # Lint it too, with the same rules, so a non-conventional title can't slip through and silently drop out of the changelog.
+      # GitHub appends " (#<number>)" to that squash header, so lint the exact string it will produce: a title sitting just under
+      # commitlint's 100-character header limit passes on its own, then breaks the limit on main once the suffix is added.
+      - name: Lint PR title (squash-merge commit message)
+        if: github.event_name == 'pull_request' && github.event.pull_request.state == 'open'
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: echo "$PR_TITLE (#$PR_NUMBER)" | vpx commitlint --verbose
+
+      # Direct pushes bypass PR review entirely.
+      # This step re-validates, server-side, whichever commits actually landed by this push
+      - name: Lint commits (pushed range)
+        if: github.event_name == 'push' && github.event.before != '0000000000000000000000000000000000000000' && github.event.forced == false
+        run: vpx commitlint --from ${{ github.event.before }} --to ${{ github.sha }} --verbose
+
+      # No reliable prior ref to diff against, either because the branch was just created or because this was a force-push.
+      # In both cases, lint the single tip commit instead of skipping validation entirely.
+      - name: Lint commit (new branch or force-push, no reliable prior ref)
+        if: github.event_name == 'push' && (github.event.before == '0000000000000000000000000000000000000000' || github.event.forced == true)
+        run: git log -1 --format=%B ${{ github.sha }} | vpx commitlint --verbose
+
+  dependency-review:
+    # Fails a pull request that pulls in a dependency with a known advisory.
+    # Scoped to the diff: advisories already in the build tooling never reach the published
+    # package, which has no runtime dependency. The audit step keeps them visible without
+    # blocking.
+    needs: commitlint
+    # Nothing about a PR title edit can change a dependency.
+    if: github.event_name == 'pull_request' && github.event.action != 'edited'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+
+      - name: Audit the whole tree (report only)
+        continue-on-error: true
+        run: bun audit
+
+      - name: Review dependencies this pull request adds
+        uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
+
+  build-test:
+    # Ensure project build, tests pass and forward coverage to codecov
+    needs: commitlint
+    # A pure PR title edit doesn't change any code - no need to rebuild/retest
+    if: github.event_name != 'pull_request' || github.event.action != 'edited'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - uses: voidzero-dev/setup-vp@cab1ab9eaff52d4857875f4f2c016e36af8f2c76 # v1.22.0
+        with:
+          node-version-file: ".node-version"
+          cache-toolchain: true
+          cache: true
+          cache-save: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+
+      # Each package's `check` script also dry-runs its JSR publish.
+      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed # v2.0.5
+        with:
+          deno-version: v2.x
+
+      - run: vp install --frozen-lockfile
+      - run: vp run build
+      - run: vp run check
+
+      # The test suites import the build output by path, so they never see the
+      # tarball npm would actually publish. Pack it and check it here instead.
+      - run: vp run verify-packages
+
+      - run: vp test --coverage
+      - run: test -f coverage/lcov.info
+
+      - name: Upload coverage to Codecov
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7
+        with:
+          token: ${{ secrets.CODECOV_TOKEN }}
+          files: coverage/lcov.info
+
+      - name: Upload test results to Codecov
+        if: ${{ !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7
+        with:
+          token: ${{ secrets.CODECOV_TOKEN }}
+          files: test-report.junit.xml
+          report_type: test_results

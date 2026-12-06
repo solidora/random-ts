@@ -1,0 +1,15 @@
+{
+  "compilerOptions": {
+    "noEmit": true,
+    "module": "nodenext",
+    "moduleResolution": "nodenext",
+    "allowImportingTsExtensions": true,
+    "esModuleInterop": true,
+    "skipLibCheck": true,
+    "paths": {
+      "@random-provider/*/deterministic": ["./packages/*/src/deterministic"],
+      "@random-provider/*": ["./packages/*/src"]
+    }
+  },
+  "include": ["*.ts", "scripts/**/*.ts"]
+}

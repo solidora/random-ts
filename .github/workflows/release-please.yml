@@ -1,0 +1,167 @@
+name: Release Please
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+    inputs:
+      paths:
+        description: >-
+          JSON array of package paths to publish, e.g. ["packages/core"]. Use this to rescue an
+          already-tagged release whose automation failed partway (release-please won't re-flag a
+          release it already created, so a plain push won't retrigger the publish jobs).
+        required: true
+        type: string
+
+concurrency:
+  group: release-please
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  release:
+    name: Update release PR
+    runs-on: ubuntu-latest
+    outputs:
+      releases_created: ${{ steps.release.outputs.releases_created }}
+      paths_released: ${{ steps.release.outputs.paths_released }}
+    steps:
+      - id: release
+        uses: googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7 # v5
+        with:
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+  post-release-updates:
+    needs: release
+    if: needs.release.outputs.releases_created == 'true' || github.event_name == 'workflow_dispatch'
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - uses: voidzero-dev/setup-vp@cab1ab9eaff52d4857875f4f2c016e36af8f2c76 # v1.22.0
+        with:
+          node-version-file: ".node-version"
+          cache-toolchain: true
+          cache-save: false
+          cache: true
+
+      - run: vp install --frozen-lockfile
+      - run: vp run build
+
+      # Check runs this on the merge commit, but release-please has bumped the versions since.
+      # This is the only run against the tree that actually gets published, and publish waits on it.
+      - name: Verify the packed packages
+        run: vp run verify-packages
+
+      # The lockfile records every workspace version, which release-please has just bumped.
+      # Left alone, the first plain install anyone runs rewrites it inside an unrelated commit.
+      - name: Refresh the lockfile
+        run: vp install --lockfile-only
+
+      - name: Commit lockfile
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add bun.lock
+          git diff --cached --quiet || git commit -m "chore: update lockfile [skip ci]"
+          git push
+
+  resolve-publish-targets:
+    needs: release
+    if: needs.release.outputs.releases_created == 'true' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    outputs:
+      paths: ${{ steps.resolve.outputs.paths }}
+    steps:
+      - name: Resolve and validate package paths to publish
+        id: resolve
+        env:
+          PATHS: ${{ github.event_name == 'workflow_dispatch' && inputs.paths || needs.release.outputs.paths_released }}
+        run: |
+          echo "Resolved paths: $PATHS"
+          if ! COUNT=$(jq 'length' <<<"$PATHS" 2>&1); then
+            echo "::error::paths input is not valid JSON: $PATHS"
+            exit 1
+          fi
+          if [ "$COUNT" -eq 0 ]; then
+            echo "::error::release-please reported releases_created=true but paths_released came back empty. Re-run this workflow via workflow_dispatch with the released paths, e.g. [\"packages/core\"]."
+            exit 1
+          fi
+          echo "paths=$PATHS" >> "$GITHUB_OUTPUT"
+
+  # Every package must pass the npm and JSR publish dry runs before any of them is published.
+  publish-dry-run:
+    needs: resolve-publish-targets
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        path: ${{ fromJson(needs.resolve-publish-targets.outputs.paths) }}
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - uses: voidzero-dev/setup-vp@cab1ab9eaff52d4857875f4f2c016e36af8f2c76 # v1.22.0
+        with:
+          node-version-file: ".node-version"
+          cache-toolchain: true
+          cache-save: false
+          registry-url: "https://registry.npmjs.org"
+          scope: "@random-provider"
+          cache: false
+          run-install: false
+
+      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed # v2.0.5
+        with:
+          deno-version: v2.x
+
+      - run: vp install --frozen-lockfile
+
+      - name: Dry-run publish ${{ matrix.path }}
+        working-directory: ${{ matrix.path }}
+        run: vp run release:dry-run
+
+  publish:
+    needs: [release, post-release-updates, resolve-publish-targets, publish-dry-run]
+    permissions:
+      contents: read
+      id-token: write
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        path: ${{ fromJson(needs.resolve-publish-targets.outputs.paths) }}
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - uses: voidzero-dev/setup-vp@cab1ab9eaff52d4857875f4f2c016e36af8f2c76 # v1.22.0
+        with:
+          node-version-file: ".node-version"
+          cache-toolchain: true
+          cache-save: false
+          registry-url: "https://registry.npmjs.org"
+          scope: "@random-provider"
+          cache: false
+          run-install: false
+
+      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed # v2.0.5
+        with:
+          deno-version: v2.x
+
+      - run: vp install --frozen-lockfile
+
+      - name: Publish ${{ matrix.path }}
+        working-directory: ${{ matrix.path }}
+        run: vp run release

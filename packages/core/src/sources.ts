@@ -1,0 +1,46 @@
+/** Where a provider takes its randomness from. */
+export interface IRandomSource {
+  /** Returns an integer from 0 to `below - 1`, `below` being a positive safe integer. */
+  generateWhole(below: number): number;
+  /** Returns a number from 0 (included) to 1 (excluded). */
+  generateFractional(): number;
+}
+
+const TWO_POW_32 = 2 ** 32;
+const TWO_POW_53 = 2 ** 53;
+
+/** A source reading 32-bit unsigned integers from `next`. */
+export function uint32Source(next: () => number): IRandomSource {
+  // Rejection sampling: draws past the last multiple of `count` are discarded, so `% count`
+  // never favors small values.
+  const below = (limit: number, draw: () => number, count: number): number => {
+    let value: number;
+    do value = draw();
+    while (value >= limit - (limit % count));
+    return value % count;
+  };
+  const word53 = (): number => (next() >>> 11) * TWO_POW_32 + next();
+  return {
+    generateWhole: (belowValue) =>
+      belowValue <= TWO_POW_32
+        ? below(TWO_POW_32, next, belowValue)
+        : below(TWO_POW_53, word53, belowValue),
+    generateFractional: () => ((next() >>> 5) * 2 ** 26 + (next() >>> 6)) / TWO_POW_53,
+  };
+}
+
+/** Returns `values` one call at a time, then the last one forever. */
+export function replay<T>(values: readonly T[]): () => T {
+  let index = 0;
+  return () => values[index < values.length - 1 ? index++ : index];
+}
+
+/** 32-bit word from `crypto.getRandomValues` when the runtime has it, else from `Math.random`. */
+export function systemUint32(): () => number {
+  const crypto = globalThis.crypto;
+  if (typeof crypto?.getRandomValues === "function") {
+    const buffer = new Uint32Array(1);
+    return () => crypto.getRandomValues(buffer)[0];
+  }
+  return () => Math.floor(Math.random() * TWO_POW_32);
+}
