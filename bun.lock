@@ -20,6 +20,9 @@
       "name": "@random-provider/core",
       "version": "0.0.0",
     },
+    "packages/test-e2e": {
+      "name": "@random-provider/test-e2e",
+    },
   },
   "catalog": {
     "vite-plus": "~1.9.0",
@@ -173,6 +176,8 @@
     "@polka/url": ["@polka/url@1.0.0-next.29", "", {}, "sha512-wwQAWhWSuHaag8c4q/KN/vCoeOJYshAIvMQwD4GpSb3OiZklFfvAgmj0VCBBImRpuF/aFgIRzllXlVX93Jevww=="],
 
     "@random-provider/core": ["@random-provider/core@workspace:packages/core"],
+
+    "@random-provider/test-e2e": ["@random-provider/test-e2e@workspace:packages/test-e2e"],
 
     "@simple-libs/child-process-utils": ["@simple-libs/child-process-utils@2.0.0", "", { "dependencies": { "@simple-libs/stream-utils": "^2.0.0" } }, "sha512-dvNoRKLijXnD0XoJAz94pbNuB5GQgDr55UhpSPhffDkTT0Cmcqh9jSCOtwfT2d4H6MI9E7c4SgtMuJXZ6F3c6A=="],
 

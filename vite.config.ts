@@ -36,7 +36,7 @@ export default defineConfig({
       clean: true,
       reportsDirectory: "coverage",
       include: ["packages/*/src/**"],
-      exclude: ["**/index.ts", "**/deterministic.ts"],
+      exclude: ["**/index.ts", "**/deterministic.ts", "**/test-e2e/**"],
       thresholds: {
         lines: 100,
         functions: 100,
