@@ -1,9 +1,9 @@
-# Random-Provider
+# @solidora/random
 
 Injectable randomness for TypeScript and JavaScript: draw numbers, pick, shuffle and roll for events through an `IRandomProvider`.  
 Swap in fixed, sequential or seeded providers when you need the same deterministic values.
 
-**Random-Provider is still in a PRE-MAJOR version and subject to BREAKING CHANGES; use it with caution!**
+**`@solidora/random` is still in a PRE-MAJOR version and subject to BREAKING CHANGES; use it with caution!**
 
 See [packages/core](./packages/core) for the API and details.
 

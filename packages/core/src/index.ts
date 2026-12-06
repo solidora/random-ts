@@ -1,4 +1,4 @@
-/** System Random-Provider: draws from `crypto.getRandomValues` when available, else `Math.random`.
+/** System random provider: draws from `crypto.getRandomValues` when available, else `Math.random`.
  * Not meant for cryptographic use.
  * @module */
 export { createRandomProvider } from "./system-builder.ts";

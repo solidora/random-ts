@@ -1,4 +1,4 @@
-/** Deterministic Random-Providers: fixed, sequential and seeded. Deterministic is a property,
+/** Deterministic random providers: fixed, sequential and seeded. Deterministic is a property,
  * not a test-only label: seeded providers suit production too, for games or simulations.
  * @module */
 export { createDeterministicRandomProvider as createRandomProvider } from "./deterministic-builder.ts";

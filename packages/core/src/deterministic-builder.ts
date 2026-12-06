@@ -17,7 +17,7 @@ import type {
 } from "./types.ts";
 import { assertArray, assertCount } from "./validation.ts";
 
-/** Builds a seeded Random-Provider. */
+/** Builds a seeded random provider. */
 export interface ISeededRandomProviderBuilder {
   /**
    * Sets the seed, `0` by default.
@@ -26,12 +26,12 @@ export interface ISeededRandomProviderBuilder {
   withSeed(seed: number | string): ISeededRandomProviderBuilder;
   /** Sets the algorithm, `sfc32` by default. */
   withAlgorithm(algorithm: IPseudoRandomAlgorithm): ISeededRandomProviderBuilder;
-  /** Builds the Random-Provider. */
+  /** Builds the random provider. */
   create(): ISeededRandomProvider;
 }
 
 /**
- * Scripts the roles of a fixed Random-Provider: each role returns its value on every call.
+ * Scripts the roles of a fixed random provider: each role returns its value on every call.
  * Each call checks the value against its arguments, and throws a `RangeError` if the system
  * provider could not return it.
  */
@@ -67,7 +67,7 @@ export interface IConfiguredFixedRandomProviderBuilder<
 }
 
 /**
- * Scripts the roles of a sequential Random-Provider: each role returns its values in order,
+ * Scripts the roles of a sequential random provider: each role returns its values in order,
  * then repeats the last one. Each call checks the value against its arguments, and throws a
  * `RangeError` if the system provider could not return it.
  */
@@ -104,7 +104,7 @@ export interface IConfiguredSequentialRandomProviderBuilder<
   create(): TRoles;
 }
 
-/** Chooses how a deterministic Random-Provider draws its values. */
+/** Chooses how a deterministic random provider draws its values. */
 export interface IDeterministicRandomProviderBuilder {
   /** Returns the same scripted value on every call. */
   asFixed(): IFixedRandomProviderBuilder;
@@ -243,7 +243,7 @@ class DeterministicRandomProviderBuilder {
   }
 }
 
-/** Starts building a deterministic Random-Provider: fixed, sequential or seeded. */
+/** Starts building a deterministic random provider: fixed, sequential or seeded. */
 export function createDeterministicRandomProvider(): IDeterministicRandomProviderBuilder {
   return new DeterministicRandomProviderBuilder() as unknown as IDeterministicRandomProviderBuilder;
 }
