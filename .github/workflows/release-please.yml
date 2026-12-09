@@ -169,3 +169,23 @@ jobs:
       - name: Publish ${{ matrix.path }}
         working-directory: ${{ matrix.path }}
         run: vp run --no-cache release
+
+  # Attaches each released package's .tgz to its GitHub release. The docs site builds the API
+  # reference from those files, so this repo carries no doc tooling.
+  attach-release-artifacts:
+    needs: [resolve-publish-targets, publish]
+    if: ${{ !cancelled() && needs.publish.result == 'success' }}
+    permissions:
+      contents: write
+    uses: solidora/_workflows/.github/workflows/ts-attach-release-artifacts.yml@v1
+    with:
+      paths: ${{ needs.resolve-publish-targets.outputs.paths }}
+
+  notify-website:
+    needs: attach-release-artifacts
+    if: github.ref_name == 'main'
+    uses: solidora/_workflows/.github/workflows/notify-website.yml@v1
+    with:
+      tags: ${{ needs.attach-release-artifacts.outputs.tags }}
+    secrets:
+      token: ${{ secrets.WEBSITE_DISPATCH_TOKEN }}
