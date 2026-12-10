@@ -1,5 +1,7 @@
 # @solidora/random
 
+[![CodSpeed](https://img.shields.io/endpoint?url=https://codspeed.io/badge.json)](https://app.codspeed.io/solidora/random-ts?utm_source=badge)
+
 ## Solid randomness. Own values. Better tests.
 
 <p align="center">
