@@ -1,6 +1,9 @@
+import codspeedPlugin from "@codspeed/vitest-plugin";
 import { defineConfig } from "vite-plus";
 
 export default defineConfig({
+  // Lets CodSpeed measure `vp test bench`. Outside CodSpeed, the benchmarks run with plain Vitest.
+  plugins: [codspeedPlugin()],
   staged: {
     "*": "vp check --fix",
   },
