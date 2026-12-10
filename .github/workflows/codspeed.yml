@@ -1,0 +1,70 @@
+name: CodSpeed
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+  # Lets CodSpeed trigger runs on past commits to build the first performance history.
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  # Seeded providers are pure computation: CPU simulation measures them without noise.
+  simulation:
+    name: Benchmarks (simulation)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      # CodSpeed authenticates the upload through GitHub OIDC, so no CODSPEED_TOKEN secret is needed.
+      id-token: write
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - uses: voidzero-dev/setup-vp@cab1ab9eaff52d4857875f4f2c016e36af8f2c76 # v1.22.0
+        with:
+          node-version-file: ".node-version"
+          cache-toolchain: true
+          cache: true
+          cache-save: false
+
+      - run: vp install --frozen-lockfile
+
+      # `--no-cache`: the task cache's file tracking cannot run under the CodSpeed instruments.
+      - uses: CodSpeedHQ/action@ca909ca8b60401c041f627a1d9117aa90dce9524 # v5.8.1
+        with:
+          mode: simulation
+          run: vp run --no-cache bench packages/core/bench/seeded.bench.ts
+
+  # The system provider spends most of its time in system calls (crypto.getRandomValues), which
+  # simulation leaves out, so it is measured in real time on a dedicated CodSpeed machine.
+  walltime:
+    name: Benchmarks (walltime)
+    runs-on: codspeed-macro-x64-ryzen-9950x-ubuntu-24-04
+    permissions:
+      contents: read
+      id-token: write
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - uses: voidzero-dev/setup-vp@cab1ab9eaff52d4857875f4f2c016e36af8f2c76 # v1.22.0
+        with:
+          node-version-file: ".node-version"
+          cache-toolchain: true
+          cache: true
+          cache-save: false
+
+      - run: vp install --frozen-lockfile
+
+      - uses: CodSpeedHQ/action@ca909ca8b60401c041f627a1d9117aa90dce9524 # v5.8.1
+        with:
+          mode: walltime
+          run: vp run --no-cache bench packages/core/bench/system.bench.ts
