@@ -47,7 +47,7 @@ jobs:
   # simulation leaves out, so it is measured in real time on a dedicated CodSpeed machine.
   walltime:
     name: Benchmarks (walltime)
-    runs-on: codspeed-macro
+    runs-on: codspeed-macro-x64-ryzen-9950x-ubuntu-24-04
     permissions:
       contents: read
       id-token: write
