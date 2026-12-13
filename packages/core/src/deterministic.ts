@@ -16,6 +16,8 @@ export type {
 } from "./deterministic-builder.ts";
 export type {
   IRandomEventDecider,
+  IRandomManyNumberGenerator,
+  IRandomManyPicker,
   IRandomNumberGenerator,
   IRandomPicker,
   IPseudoRandomAlgorithm,
@@ -26,6 +28,7 @@ export type {
   IWeightedChoice,
   Likelihood,
   LowerBound,
+  RandomManyRange,
   RandomRange,
   UpperBound,
 } from "./types.ts";

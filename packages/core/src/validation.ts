@@ -88,3 +88,34 @@ export function readLikelihood(likelihood: Likelihood): ILikelihood {
     decide: (source) => source.generateFractional() < probability,
   };
 }
+
+/** How many values a `generateMany` or `pickMany` call asks for. */
+export interface IManyRequest {
+  readonly count: number;
+  readonly distinct: boolean;
+}
+
+/**
+ * Reads `count` and `distinct` from the options of `generateMany` or `pickMany`.
+ * @throws {TypeError} If `count` is missing or `distinct` is not a boolean.
+ * @throws {RangeError} If `count` is not a safe integer of at least 0.
+ */
+export function readMany(options: unknown): IManyRequest {
+  if (typeof options !== "object" || options === null) {
+    throw new TypeError("The options must be an object");
+  }
+  const { count, distinct = false } = options as Partial<Record<string, unknown>>;
+  if (count === undefined) throw new TypeError("`count` is required");
+  assertCount("count", count, 0);
+  if (typeof distinct !== "boolean") throw new TypeError("`distinct` must be a boolean");
+  return { count, distinct };
+}
+
+/**
+ * @throws {RangeError} If `distinct` asks for more values than `available`.
+ */
+export function assertEnough(request: IManyRequest, available: number, what: string): void {
+  if (request.distinct && request.count > available) {
+    throw new RangeError(`Cannot draw ${request.count} distinct values from ${available} ${what}`);
+  }
+}

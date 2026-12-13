@@ -1,12 +1,20 @@
 import { prepareRange } from "./range.ts";
+import {
+  drawDistinctNumbers,
+  drawDistinctPositions,
+  drawDistinctWeightedPositions,
+  drawIndex,
+  shuffleInPlace,
+} from "./sampling.ts";
 import type { IRandomSource } from "./sources.ts";
-import { assertArray, readChoices, readLikelihood } from "./validation.ts";
+import { assertArray, assertEnough, readChoices, readLikelihood, readMany } from "./validation.ts";
 import type {
   IPseudoRandomAlgorithm,
   IRandomProvider,
   ISeededRandom,
   IWeightedChoice,
   Likelihood,
+  RandomManyRange,
   RandomRange,
 } from "./types.ts";
 
@@ -22,22 +30,45 @@ export class RandomProvider implements IRandomProvider {
     return prepareRange(range).sample(this.#source);
   }
 
+  generateMany(range: RandomManyRange): number[] {
+    const request = readMany(range);
+    const prepared = prepareRange(range);
+    assertEnough(request, prepared.size, `${prepared.as} numbers in the range`);
+    if (request.distinct) return drawDistinctNumbers(this.#source, prepared, request.count);
+    return Array.from({ length: request.count }, () => prepared.sample(this.#source));
+  }
+
   pick<T>(options: { from: readonly (T | IWeightedChoice<T>)[] }): T {
     const { values, chances } = readChoices(options.from);
-    if (chances === undefined) return values[this.#source.generateWhole(values.length)];
-    let ticket = this.#source.generateWhole(chances.reduce((total, value) => total + value));
-    // `findIndex` always succeeds: the tickets of all choices add up to the total.
-    return values[chances.findIndex((value) => (ticket -= value) < 0)];
+    return values[drawIndex(this.#source, values.length, chances)];
+  }
+
+  pickMany<T>(options: {
+    from: readonly (T | IWeightedChoice<T>)[];
+    count: number;
+    distinct?: boolean;
+  }): T[] {
+    const request = readMany(options);
+    if (Array.isArray(options.from) && options.from.length === 0 && request.count === 0) return [];
+    const { values, chances } = readChoices(options.from);
+    let indexes: number[];
+    if (!request.distinct) {
+      indexes = Array.from({ length: request.count }, () =>
+        drawIndex(this.#source, values.length, chances),
+      );
+    } else if (chances === undefined) {
+      assertEnough(request, values.length, "values");
+      indexes = drawDistinctPositions(this.#source, values.length, request.count);
+    } else {
+      assertEnough(request, chances.filter((c) => c > 0).length, "values with chances");
+      indexes = drawDistinctWeightedPositions(this.#source, chances, request.count);
+    }
+    return indexes.map((index) => values[index]);
   }
 
   shuffle<T>(options: { from: T[] }): void {
-    const items = options.from;
-    assertArray(items);
-    // Fisher-Yates: every permutation is equally likely.
-    for (let i = items.length - 1; i > 0; i--) {
-      const j = this.#source.generateWhole(i + 1);
-      [items[i], items[j]] = [items[j], items[i]];
-    }
+    assertArray(options.from);
+    shuffleInPlace(this.#source, options.from);
   }
 
   toShuffled<T>(options: { from: readonly T[] }): T[] {

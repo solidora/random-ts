@@ -63,6 +63,48 @@ describe("System provider", () => {
       );
     });
 
+    test("every ordered pair of distinct numbers", () => {
+      const pairs = ["0,1", "0,2", "1,0", "1,2", "2,0", "2,1"];
+      expectUniform(
+        () =>
+          pairs.indexOf(
+            provider
+              .generateMany({ count: 2, atLeast: 0, atMost: 2, as: "whole", distinct: true })
+              .join(),
+          ),
+        6,
+      );
+    });
+
+    test("every float of a narrow range", () => {
+      const floats = [1, 1 + Number.EPSILON, 1 + 2 * Number.EPSILON, 1 + 3 * Number.EPSILON];
+      expectUniform(
+        () =>
+          floats.indexOf(
+            provider.generateMany({
+              count: 1,
+              atLeast: 1,
+              atMost: 1 + 3 * Number.EPSILON,
+              as: "fractional",
+              distinct: true,
+            })[0],
+          ),
+        4,
+      );
+    });
+
+    test("distinct weighted picks, by their chances", () => {
+      const from = [
+        { value: "a", chances: 1 },
+        { value: "b", chances: 3 },
+      ];
+      let bFirst = 0;
+      for (let i = 0; i < 40_000; i++) {
+        bFirst += provider.pickMany({ from, count: 2, distinct: true })[0] === "b" ? 1 : 0;
+      }
+      expect(bFirst / 40_000).toBeCloseTo(0.75, 1);
+    });
+
     test("events, by their chances", () => {
       let hits = 0;
       for (let i = 0; i < 40_000; i++) hits += provider.happens({ chances: 3, outOf: 10 }) ? 1 : 0;
