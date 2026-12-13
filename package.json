@@ -6,12 +6,13 @@
   ],
   "type": "module",
   "scripts": {
-    "ready": "vp run build && vp run check && vp run verify-packages && vp run test --coverage",
+    "ready": "vp run fetch-specs && vp run build && vp run check && vp run verify-packages && vp run test --coverage",
     "prepare": "vp config",
     "build": "vp run -r build",
     "clean": "rimraf -g node_modules packages/**/dist/** packages/**/node_modules/** coverage/*",
     "test": "vp test",
-    "verify-packages": "node scripts/verify-packages.ts"
+    "verify-packages": "node scripts/verify-packages.ts",
+    "fetch-specs": "node scripts/fetch-specs.ts"
   },
   "devDependencies": {
     "@commitlint/cli": "^21.3.0",

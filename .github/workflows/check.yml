@@ -144,6 +144,14 @@ jobs:
       # tarball npm would actually publish. Pack it and check it here instead.
       - run: vp run verify-packages
 
+      # Golden values shared by every language port. Bump the SHA to take a new version;
+      # `vp run fetch-specs` reads it from here for local runs.
+      - id: spec
+        uses: solidora/_shared-spec/random/export@d372a86a5b6e4dc9154b9f921d46cabad1d8d4c3
+      - env:
+          STREAMS: ${{ steps.spec.outputs.streams }}
+        run: mkdir -p packages/core/test/spec && cp "$STREAMS" packages/core/test/spec/
+
       - run: vp test --coverage
       - run: test -f coverage/lcov.info
 
