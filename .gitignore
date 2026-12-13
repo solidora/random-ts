@@ -31,6 +31,9 @@ dist-ssr
 !.vscode/settings.json
 !.vscode/extensions.json
 
+# golden values copied from solidora/_shared-spec (vp run fetch-specs)
+packages/core/test/spec/
+
 # test report files
 test-report.junit.xml
 
