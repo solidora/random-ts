@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vite-plus/test";
 import {
   createRandomProvider,
+  type ISeededRandomProvider,
   mulberry32PseudoRandomAlgorithm,
   sfc32PseudoRandomAlgorithm,
 } from "../src/deterministic.ts";
@@ -62,8 +63,148 @@ describe("Golden values", () => {
       104939627925, 567864375479,
     ]);
     expect(provider.toShuffled({ from: [1, 2, 3, 4, 5] })).toEqual([5, 3, 4, 1, 2]);
-    expect(provider.pick({ from: ["a", "b", "c"] })).toBe("c");
-    expect(provider.happens({ probability: 0.5 })).toBe(true);
+    // 0.2: shuffles draw once per item, so the values after a shuffle moved on by one word.
+    expect(provider.pick({ from: ["a", "b", "c"] })).toBe("a");
+    expect(provider.happens({ probability: 0.5 })).toBe(false);
+  });
+
+  test("generateMany and pickMany", () => {
+    const provider = seeded().withSeed(42).create();
+    expect(provider.generateMany({ count: 5, atLeast: 1, atMost: 6, as: "whole" })).toEqual([
+      2, 2, 1, 3, 5,
+    ]);
+    expect(
+      provider.generateMany({ count: 5, atLeast: 1, atMost: 100, as: "whole", distinct: true }),
+    ).toEqual([68, 22, 28, 42, 71]);
+    expect(
+      provider.generateMany({ count: 3, atLeast: 0, atMost: 2 ** 40, as: "whole", distinct: true }),
+    ).toEqual([355585724931, 552040238609, 67229608856]);
+    expect(
+      provider.generateMany({ count: 3, atLeast: 0, below: 1, as: "fractional", distinct: true }),
+    ).toEqual([0.23419718284633795, 0.8399247768464715, 0.35166482405659283]);
+    expect(
+      provider.pickMany({ from: ["a", "b", "c", "d", "e"], count: 3, distinct: true }),
+    ).toEqual(["e", "d", "b"]);
+    const from = [
+      { value: "x", chances: 1 },
+      { value: "y", chances: 0 },
+      { value: "z", chances: 3 },
+    ];
+    expect(provider.pickMany({ from, count: 2, distinct: true })).toEqual(["z", "x"]);
+  });
+
+  test("pickMany of every item with mulberry32 and a string seed", () => {
+    const provider = seeded()
+      .withSeed("hello")
+      .withAlgorithm(mulberry32PseudoRandomAlgorithm)
+      .create();
+    expect(provider.pickMany({ from: [1, 2, 3, 4, 5, 6], count: 6, distinct: true })).toEqual([
+      2, 5, 3, 1, 4, 6,
+    ]);
+  });
+});
+
+/** A seeded provider that counts the 32-bit words it consumes. */
+function counted(seed: number) {
+  let words = 0;
+  const algorithm = {
+    name: "counted sfc32",
+    create(value: number) {
+      const next = sfc32PseudoRandomAlgorithm.create(value);
+      return () => {
+        words++;
+        return next();
+      };
+    },
+  };
+  const provider = seeded().withSeed(seed).withAlgorithm(algorithm).create();
+  return { provider, words: () => words };
+}
+
+describe("One draw per value", () => {
+  test.each<[string, (provider: ISeededRandomProvider) => unknown, number]>([
+    ["a forced whole number", (p) => p.generate({ atLeast: 5, atMost: 5, as: "whole" }), 1],
+    [
+      "a forced fractional number",
+      (p) => p.generate({ atLeast: 2, atMost: 2, as: "fractional" }),
+      2,
+    ],
+    ["a pick from one item", (p) => p.pick({ from: ["only"] }), 1],
+    ["a certain event by chances", (p) => p.happens({ chances: 3, outOf: 3 }), 1],
+    ["an impossible event by probability", (p) => p.happens({ probability: 0 }), 2],
+    ["a shuffle of 5 items", (p) => p.toShuffled({ from: [1, 2, 3, 4, 5] }), 5],
+    ["a shuffle of 1 item", (p) => p.shuffle({ from: ["only"] }), 1],
+    ["a shuffle of nothing", (p) => p.shuffle({ from: [] }), 0],
+    ["5 numbers", (p) => p.generateMany({ count: 5, atLeast: 1, atMost: 6, as: "whole" }), 5],
+    [
+      "5 distinct numbers",
+      (p) => p.generateMany({ count: 5, atLeast: 1, atMost: 6, as: "whole", distinct: true }),
+      5,
+    ],
+    [
+      "all 6 distinct numbers",
+      (p) => p.generateMany({ count: 6, atLeast: 1, atMost: 6, as: "whole", distinct: true }),
+      6,
+    ],
+    ["0 numbers", (p) => p.generateMany({ count: 0, atLeast: 1, atMost: 6, as: "whole" }), 0],
+    [
+      "one distinct pick from one item",
+      (p) => p.pickMany({ from: ["only"], count: 1, distinct: true }),
+      1,
+    ],
+    [
+      "2 distinct weighted picks",
+      (p) =>
+        p.pickMany({
+          from: [
+            { value: 1, chances: 1 },
+            { value: 2, chances: 1 },
+          ],
+          count: 2,
+          distinct: true,
+        }),
+      2,
+    ],
+  ])("%s", (_, call, expected) => {
+    const { provider, words } = counted(9);
+    call(provider);
+    expect(words()).toBe(expected);
+  });
+});
+
+describe("Distinct draws match a shuffle", () => {
+  // The distinct algorithm runs the shuffle loop for `count` steps only: from the same draws, it
+  // must return the last `count` items of the shuffled range.
+  test.each([0, 1, 2, 3, 42, 1000])("with seed %i", (seed) => {
+    for (const count of [0, 1, 3, 9, 10]) {
+      const range = Array.from({ length: 10 }, (_, i) => i + 1);
+      const shuffled = seeded().withSeed(seed).create().toShuffled({ from: range });
+      const drawn = seeded()
+        .withSeed(seed)
+        .create()
+        .generateMany({ count, atLeast: 1, atMost: 10, as: "whole", distinct: true });
+      const picked = seeded()
+        .withSeed(seed)
+        .create()
+        .pickMany({ from: range, count, distinct: true });
+      expect(drawn).toEqual(shuffled.slice(10 - count));
+      expect(picked).toEqual(shuffled.slice(10 - count));
+    }
+  });
+
+  test("without distinct, many draws are single draws in a row", () => {
+    const many = seeded().withSeed(5).create();
+    const single = seeded().withSeed(5).create();
+    expect(many.generateMany({ count: 4, atLeast: 0, below: 1, as: "fractional" })).toEqual(
+      [1, 2, 3, 4].map(() => single.generate({ atLeast: 0, below: 1, as: "fractional" })),
+    );
+    const from = [
+      { value: "a", chances: 2 },
+      { value: "b", chances: 5 },
+    ];
+    expect(many.pickMany({ from, count: 4 })).toEqual(
+      [1, 2, 3, 4].map(() => single.pick({ from })),
+    );
   });
 });
 

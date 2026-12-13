@@ -10,6 +10,17 @@ export type UpperBound = { atMost: number; below?: never } | { below: number; at
  */
 export type RandomRange = LowerBound & UpperBound & { as: "whole" | "fractional" };
 
+/**
+ * A range for `generateMany`: the range of `generate`, how many numbers to draw, and whether
+ * they must all differ.
+ */
+export type RandomManyRange = RandomRange & {
+  /** How many numbers to draw: a safe integer of at least 0. */
+  count: number;
+  /** `true` to draw numbers that all differ, `false` by default. */
+  distinct?: boolean;
+};
+
 /** A value with its relative chances of being picked. */
 export interface IWeightedChoice<T> {
   /** The value returned when picked. */
@@ -47,6 +58,43 @@ export interface IRandomPicker {
   pick<T>(options: { from: readonly T[] }): T;
 }
 
+/** Draws several numbers at once. */
+export interface IRandomManyNumberGenerator {
+  /**
+   * Draws `count` numbers uniformly from a range, all different when `distinct` is `true`.
+   * Each number costs one draw, so `generateMany` without `distinct` returns what `count` calls
+   * to `generate` would.
+   * @throws {TypeError} If `count` is missing or `distinct` is not a boolean.
+   * @throws {RangeError} If `count` is not a safe integer of at least 0, the range is invalid as
+   * in `generate`, or `distinct` asks for more numbers than the range holds.
+   */
+  generateMany(range: RandomManyRange): number[];
+}
+
+/** Picks several values at once. */
+export interface IRandomManyPicker {
+  /**
+   * Picks `count` values, each according to its relative chances. With `distinct`, a position
+   * of `from` is picked at most once.
+   * @throws {TypeError} If `count` is missing or `distinct` is not a boolean.
+   * @throws {RangeError} If `count` is not a safe integer of at least 0, a chance is invalid as
+   * in `pick`, or `distinct` asks for more values than `from` has with chances above 0.
+   */
+  pickMany<T>(options: {
+    from: readonly IWeightedChoice<T>[];
+    count: number;
+    distinct?: boolean;
+  }): T[];
+  /**
+   * Picks `count` values, each with the same chances. With `distinct`, a position of `from` is
+   * picked at most once.
+   * @throws {TypeError} If `count` is missing or `distinct` is not a boolean.
+   * @throws {RangeError} If `count` is not a safe integer of at least 0, `from` is empty while
+   * `count` is above 0, or `distinct` asks for more values than `from` has.
+   */
+  pickMany<T>(options: { from: readonly T[]; count: number; distinct?: boolean }): T[];
+}
+
 /** Shuffles arrays. */
 export interface IRandomShuffler {
   /** Shuffles `from` itself, like `Array.prototype.sort`. */
@@ -64,9 +112,15 @@ export interface IRandomEventDecider {
   happens(likelihood: Likelihood): boolean;
 }
 
-/** Draws numbers, picks values, shuffles arrays and decides events. */
+/** Draws numbers, picks values, shuffles arrays and decides events, one or several at once. */
 export interface IRandomProvider
-  extends IRandomNumberGenerator, IRandomPicker, IRandomShuffler, IRandomEventDecider {}
+  extends
+    IRandomNumberGenerator,
+    IRandomManyNumberGenerator,
+    IRandomPicker,
+    IRandomManyPicker,
+    IRandomShuffler,
+    IRandomEventDecider {}
 
 /** A seeded pseudorandom number generator. */
 export interface IPseudoRandomAlgorithm {

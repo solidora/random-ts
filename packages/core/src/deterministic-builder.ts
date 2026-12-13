@@ -3,12 +3,16 @@ import { RandomProvider, seeded } from "./random-provider.ts";
 import {
   deterministicEventDecider,
   deterministicGenerator,
+  deterministicManyGenerator,
+  deterministicManyPicker,
   deterministicPicker,
   deterministicShuffler,
 } from "./deterministic-roles.ts";
 import { uint32Source } from "./sources.ts";
 import type {
   IRandomEventDecider,
+  IRandomManyNumberGenerator,
+  IRandomManyPicker,
   IRandomNumberGenerator,
   IRandomPicker,
   IPseudoRandomAlgorithm,
@@ -31,23 +35,37 @@ export interface ISeededRandomProviderBuilder {
 }
 
 /**
- * Scripts the roles of a fixed random provider: each role returns its value on every call.
+ * Declares the roles of a fixed random provider: each role returns its value on every call.
  * Each call checks the value against its arguments, and throws a `RangeError` if the system
  * provider could not return it.
  */
 export interface IFixedRandomProviderBuilder<TRoles = unknown> {
-  /** Scripts `generate()`: the number must lie in the call's range. */
+  /** Declares `generate()`: the number must lie in the call's range. */
   withGeneratedValue(
     value: number,
   ): IConfiguredFixedRandomProviderBuilder<TRoles & IRandomNumberGenerator>;
-  /** Scripts `pick()`: the index must exist in `from`, with chances above 0 if weighted. */
+  /**
+   * Declares `generateMany()`: the list must hold `count` numbers, each in the call's range,
+   * all different when `distinct` is `true`.
+   */
+  withManyGeneratedValues(
+    values: readonly number[],
+  ): IConfiguredFixedRandomProviderBuilder<TRoles & IRandomManyNumberGenerator>;
+  /** Declares `pick()`: the index must exist in `from`, with chances above 0 if weighted. */
   withPickedIndex(index: number): IConfiguredFixedRandomProviderBuilder<TRoles & IRandomPicker>;
-  /** Scripts `happens()`: `true` needs chances above 0, `false` chances below certainty. */
+  /**
+   * Declares `pickMany()` with indexes into `from`: `count` of them, each with chances above 0
+   * if weighted, all different when `distinct` is `true`.
+   */
+  withManyPickedIndexes(
+    indexes: readonly number[],
+  ): IConfiguredFixedRandomProviderBuilder<TRoles & IRandomManyPicker>;
+  /** Declares `happens()`: `true` needs chances above 0, `false` chances below certainty. */
   withHappensBeing(
     outcome: boolean,
   ): IConfiguredFixedRandomProviderBuilder<TRoles & IRandomEventDecider>;
   /**
-   * Scripts `shuffle()` and `toShuffled()` with the source index of each item, e.g. `[2, 0, 1]`.
+   * Declares `shuffle()` and `toShuffled()` with the source index of each item, e.g. `[2, 0, 1]`.
    * The order must have as many indexes as `from` has items.
    */
   withShuffleOrder(
@@ -60,32 +78,46 @@ export interface IConfiguredFixedRandomProviderBuilder<
   TRoles,
 > extends IFixedRandomProviderBuilder<TRoles> {
   /**
-   * Builds a provider with exactly the scripted roles.
-   * @throws {TypeError | RangeError} If a scripted value is invalid.
+   * Builds a provider with exactly the declared roles.
+   * @throws {TypeError | RangeError} If a declared value is invalid.
    */
   create(): TRoles;
 }
 
 /**
- * Scripts the roles of a sequential random provider: each role returns its values in order,
+ * Declares the roles of a sequential random provider: each role returns its values in order,
  * then repeats the last one. Each call checks the value against its arguments, and throws a
  * `RangeError` if the system provider could not return it.
  */
 export interface ISequentialRandomProviderBuilder<TRoles = unknown> {
-  /** Scripts `generate()`: each number must lie in the range of the call that returns it. */
+  /** Declares `generate()`: each number must lie in the range of the call that returns it. */
   withGeneratedValues(
     values: readonly number[],
   ): IConfiguredSequentialRandomProviderBuilder<TRoles & IRandomNumberGenerator>;
-  /** Scripts `pick()`: each index must exist in `from`, with chances above 0 if weighted. */
+  /**
+   * Declares `generateMany()`, one list per call: each list must hold `count` numbers in the
+   * range of its call, all different when `distinct` is `true`.
+   */
+  withManyGeneratedValueLists(
+    lists: readonly (readonly number[])[],
+  ): IConfiguredSequentialRandomProviderBuilder<TRoles & IRandomManyNumberGenerator>;
+  /** Declares `pick()`: each index must exist in `from`, with chances above 0 if weighted. */
   withPickedIndexes(
     indexes: readonly number[],
   ): IConfiguredSequentialRandomProviderBuilder<TRoles & IRandomPicker>;
-  /** Scripts `happens()`: `true` needs chances above 0, `false` chances below certainty. */
+  /**
+   * Declares `pickMany()`, one list of indexes into `from` per call: `count` of them, each with
+   * chances above 0 if weighted, all different when `distinct` is `true`.
+   */
+  withManyPickedIndexLists(
+    lists: readonly (readonly number[])[],
+  ): IConfiguredSequentialRandomProviderBuilder<TRoles & IRandomManyPicker>;
+  /** Declares `happens()`: `true` needs chances above 0, `false` chances below certainty. */
   withHappensBeing(
     outcomes: readonly boolean[],
   ): IConfiguredSequentialRandomProviderBuilder<TRoles & IRandomEventDecider>;
   /**
-   * Scripts `shuffle()` and `toShuffled()`, which take turns on the same orders. Each order
+   * Declares `shuffle()` and `toShuffled()`, which take turns on the same orders. Each order
    * lists the source index of each item, e.g. `[2, 0, 1]`, and must match the length of `from`.
    */
   withShuffleOrders(
@@ -98,27 +130,46 @@ export interface IConfiguredSequentialRandomProviderBuilder<
   TRoles,
 > extends ISequentialRandomProviderBuilder<TRoles> {
   /**
-   * Builds a provider with exactly the scripted roles.
-   * @throws {TypeError | RangeError} If a scripted value is invalid, or a list is empty.
+   * Builds a provider with exactly the declared roles.
+   * @throws {TypeError | RangeError} If a declared value is invalid, or a list is empty.
    */
   create(): TRoles;
 }
 
 /** Chooses how a deterministic random provider draws its values. */
 export interface IDeterministicRandomProviderBuilder {
-  /** Returns the same scripted value on every call. */
+  /** Returns the same declared value on every call. */
   asFixed(): IFixedRandomProviderBuilder;
-  /** Returns scripted values in order, then repeats the last one. */
+  /** Returns declared values in order, then repeats the last one. */
   asSequential(): ISequentialRandomProviderBuilder;
   /** Draws from a seeded algorithm: the same seed gives the same values. */
   asSeeded(): ISeededRandomProviderBuilder;
 }
 
-/** Validates each scripted value of a role. */
+/** Validates each declared value of a role. */
 function checked<T>(name: string, values: readonly T[], check: (value: T) => void): readonly T[] {
   if (values.length === 0) throw new RangeError(`\`${name}\` needs at least one value`);
   values.forEach(check);
   return values;
+}
+
+function assertNumberList(list: readonly number[]): void {
+  if (!Array.isArray(list)) throw new TypeError("A declared list must be an array");
+  for (const value of list) {
+    if (typeof value !== "number" || !Number.isFinite(value)) {
+      throw new RangeError(`The declared value ${String(value)} cannot be generated`);
+    }
+  }
+}
+
+function assertIndexList(list: readonly number[]): void {
+  if (!Array.isArray(list)) throw new TypeError("A declared list must be an array");
+  for (const index of list) assertCount("index", index, 0);
+}
+
+/** Copies a list of lists, so later changes to the caller's arrays do not leak in. */
+function copyLists(lists: readonly (readonly number[])[]): readonly (readonly number[])[] {
+  return lists.map((list) => (Array.isArray(list) ? [...list] : list));
 }
 
 function assertPermutation(order: readonly number[]): void {
@@ -129,10 +180,12 @@ function assertPermutation(order: readonly number[]): void {
   }
 }
 
-/** Holds each role's scripted values, then builds a provider with exactly those roles. */
-class ScriptedRandomProviderBuilder {
+/** Holds each role's declared values, then builds a provider with exactly those roles. */
+class DeclaredRandomProviderBuilder {
   protected numbers: readonly number[] | undefined;
+  protected numberLists: readonly (readonly number[])[] | undefined;
   protected indexes: readonly number[] | undefined;
+  protected indexLists: readonly (readonly number[])[] | undefined;
   protected outcomes: readonly boolean[] | undefined;
   protected orders: readonly (readonly number[])[] | undefined;
 
@@ -142,14 +195,20 @@ class ScriptedRandomProviderBuilder {
         deterministicGenerator(
           checked("generated values", this.numbers, (value) => {
             if (typeof value !== "number" || !Number.isFinite(value)) {
-              throw new RangeError(`The scripted value ${String(value)} cannot be generated`);
+              throw new RangeError(`The declared value ${String(value)} cannot be generated`);
             }
           }),
+        ),
+      this.numberLists &&
+        deterministicManyGenerator(
+          checked("generated value lists", this.numberLists, assertNumberList),
         ),
       this.indexes &&
         deterministicPicker(
           checked("picked indexes", this.indexes, (i) => assertCount("index", i, 0)),
         ),
+      this.indexLists &&
+        deterministicManyPicker(checked("picked index lists", this.indexLists, assertIndexList)),
       this.outcomes &&
         deterministicEventDecider(
           checked("outcomes", this.outcomes, (outcome) => {
@@ -159,19 +218,29 @@ class ScriptedRandomProviderBuilder {
       this.orders &&
         deterministicShuffler(checked("shuffle orders", this.orders, assertPermutation)),
     ].filter((role) => role !== undefined);
-    if (roles.length === 0) throw new TypeError("Script at least one role before `create()`");
+    if (roles.length === 0) throw new TypeError("Declare at least one role before `create()`");
     return Object.assign({}, ...roles) as object;
   }
 }
 
-class FixedRandomProviderBuilder extends ScriptedRandomProviderBuilder {
+class FixedRandomProviderBuilder extends DeclaredRandomProviderBuilder {
   withGeneratedValue(value: number): this {
     this.numbers = [value];
     return this;
   }
 
+  withManyGeneratedValues(values: readonly number[]): this {
+    this.numberLists = copyLists([values]);
+    return this;
+  }
+
   withPickedIndex(index: number): this {
     this.indexes = [index];
+    return this;
+  }
+
+  withManyPickedIndexes(indexes: readonly number[]): this {
+    this.indexLists = copyLists([indexes]);
     return this;
   }
 
@@ -186,14 +255,24 @@ class FixedRandomProviderBuilder extends ScriptedRandomProviderBuilder {
   }
 }
 
-class SequentialRandomProviderBuilder extends ScriptedRandomProviderBuilder {
+class SequentialRandomProviderBuilder extends DeclaredRandomProviderBuilder {
   withGeneratedValues(values: readonly number[]): this {
     this.numbers = [...values];
     return this;
   }
 
+  withManyGeneratedValueLists(lists: readonly (readonly number[])[]): this {
+    this.numberLists = copyLists(lists);
+    return this;
+  }
+
   withPickedIndexes(indexes: readonly number[]): this {
     this.indexes = [...indexes];
+    return this;
+  }
+
+  withManyPickedIndexLists(lists: readonly (readonly number[])[]): this {
+    this.indexLists = copyLists(lists);
     return this;
   }
 

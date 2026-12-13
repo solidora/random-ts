@@ -5,6 +5,8 @@ export { createRandomProvider } from "./system-builder.ts";
 export type { IRandomProviderBuilder } from "./system-builder.ts";
 export type {
   IRandomEventDecider,
+  IRandomManyNumberGenerator,
+  IRandomManyPicker,
   IRandomNumberGenerator,
   IRandomPicker,
   IRandomProvider,
@@ -12,6 +14,7 @@ export type {
   IWeightedChoice,
   Likelihood,
   LowerBound,
+  RandomManyRange,
   RandomRange,
   UpperBound,
 } from "./types.ts";

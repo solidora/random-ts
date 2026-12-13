@@ -54,7 +54,7 @@ expect(loot.drop()).toBe("epic");
 
 ## API
 
-Every method takes one options object, so each call reads on its own. Each method also has its own interface, so code can ask for only what it uses: `IRandomNumberGenerator` (`generate`), `IRandomPicker` (`pick`), `IRandomShuffler` (`shuffle`, `toShuffled`) and `IRandomEventDecider` (`happens`). `IRandomProvider` extends all four.
+Every method takes one options object, so each call reads on its own. Each method also has its own interface, so code can ask for only what it uses: `IRandomNumberGenerator` (`generate`), `IRandomManyNumberGenerator` (`generateMany`), `IRandomPicker` (`pick`), `IRandomManyPicker` (`pickMany`), `IRandomShuffler` (`shuffle`, `toShuffled`) and `IRandomEventDecider` (`happens`). `IRandomProvider` extends all six.
 
 ### `generate({ lower, upper, as })`
 
@@ -75,6 +75,17 @@ random.generate({ above: 0, below: 1, as: "fractional" }); // 0 < x < 1
 ```
 
 `generate` throws a `RangeError` when the range holds no value (`{ atLeast: 0.2, atMost: 0.8, as: "whole" }`, `{ above: 5, below: 5, ... }`), when the lower bound is above the upper one (bounds are never swapped), when a bound is `NaN` or infinite, or when a whole range goes beyond safe integers. A missing or doubled bound, or a missing `as`, is a type error, and a `TypeError` at runtime for JavaScript callers.
+
+### `generateMany({ count, lower, upper, as, distinct })`
+
+Draws `count` numbers from the same range as `generate`. With `distinct: true`, all of them are different, and every set of values is equally likely. `distinct` is `false` by default.
+
+```ts
+random.generateMany({ count: 5, atLeast: 1, atMost: 6, as: "whole" }); // five dice, e.g. [2, 2, 1, 3, 5]
+random.generateMany({ count: 6, atLeast: 1, atMost: 49, as: "whole", distinct: true }); // a lottery draw
+```
+
+`count` is a non-negative safe integer: `count: 0` returns `[]`. A distinct draw throws a `RangeError` when the range holds fewer than `count` values, fractional ranges included: `{ atLeast: 1, atMost: 1, as: "fractional" }` holds one value.
 
 ### `pick({ from })`
 
@@ -98,10 +109,21 @@ random.pick({
 
 An empty `from`, or chances adding up to 0, throws a `RangeError`.
 
+### `pickMany({ from, count, distinct })`
+
+Picks `count` items from `from`, plain or weighted like `pick`. `distinct` is required: with `true`, each position of `from` is picked at most once, so equal items at different positions can both come out. Weighted distinct picks are successive weighted picks, each leaving out the positions already picked.
+
+```ts
+random.pickMany({ from: players, count: 2, distinct: true }); // two different players
+random.pickMany({ from: ["red", "green", "blue"], count: 10, distinct: false }); // repeats allowed
+```
+
+`count: 0` returns `[]`, even from an empty `from`. A distinct pick throws a `RangeError` when `from` has fewer than `count` items with chances above 0.
+
 ### `shuffle({ from })` and `toShuffled({ from })`
 
 `shuffle` directly mutates `from` itself by reordering it, while `toShuffled` returns a shuffled copy without mutating `from`.  
-Every order is equally likely (Fisher-Yates). `shuffle` is denyied at compile-time on a readonly array.
+Every order is equally likely (Fisher-Yates). `shuffle` is denied at compile-time on a readonly array.
 
 ```ts
 random.shuffle({ from: cards });
@@ -141,7 +163,7 @@ const board = new Board(() => random.generate({ atLeast: 1, atMost: 6, as: "whol
 expect(new Board(() => 4).move(10)).toBe(14);
 ```
 
-If the component should keep the range itself, it can depend on `IRandomNumberGenerator` instead. The test then injects a fixed provider, which also checks that the scripted value fits the range:
+If the component should keep the range itself, it can depend on `IRandomNumberGenerator` instead. The test then injects a fixed provider, which also checks that the declared value fits the range:
 
 ```ts
 import type { IRandomNumberGenerator } from "@solidora/random";
@@ -166,18 +188,20 @@ It can suit production code that must be reproducible, such as games, simulation
 
 ### Fixed and sequential
 
-`asFixed()` and `asSequential()` build test doubles that return the values you script, one builder method per role:
+`asFixed()` and `asSequential()` build test doubles that return the values you declare, one builder method per role:
 
-| scripts                     | fixed builder                 | sequential builder                          |
-| --------------------------- | ----------------------------- | ------------------------------------------- |
-| `generate()`                | `withGeneratedValue(42)`      | `withGeneratedValues([1, 6, 6])`            |
-| `pick()`                    | `withPickedIndex(1)`          | `withPickedIndexes([2, 0])`                 |
-| `happens()`                 | `withHappensBeing(true)`      | `withHappensBeing([true, false])`           |
-| `shuffle()`, `toShuffled()` | `withShuffleOrder([2, 0, 1])` | `withShuffleOrders([[2, 0, 1], [0, 1, 2]])` |
+| declares                    | fixed builder                     | sequential builder                           |
+| --------------------------- | --------------------------------- | -------------------------------------------- |
+| `generate()`                | `withGeneratedValue(42)`          | `withGeneratedValues([1, 6, 6])`             |
+| `generateMany()`            | `withManyGeneratedValues([1, 6])` | `withManyGeneratedValueLists([[1, 6], [3]])` |
+| `pick()`                    | `withPickedIndex(1)`              | `withPickedIndexes([2, 0])`                  |
+| `pickMany()`                | `withManyPickedIndexes([2, 0])`   | `withManyPickedIndexLists([[2, 0], [1]])`    |
+| `happens()`                 | `withHappensBeing(true)`          | `withHappensBeing([true, false])`            |
+| `shuffle()`, `toShuffled()` | `withShuffleOrder([2, 0, 1])`     | `withShuffleOrders([[2, 0, 1], [0, 1, 2]])`  |
 
-A fixed provider returns its value on every call. A sequential one returns its values in order, then repeats the last one.
+A fixed provider returns its value on every call. A sequential one returns its values in order, then repeats the last one. The `Many` methods take one list per call.
 
-`create()` returns exactly the roles you scripted: `withGeneratedValue()` alone gives an `IRandomNumberGenerator`, all four give an `IRandomProvider`. An unscripted method does not exist on the result, so calling it fails to compile.
+`create()` returns exactly the roles you declared: `withGeneratedValue()` alone gives an `IRandomNumberGenerator`, all six give an `IRandomProvider`. An undeclared method does not exist on the result, so calling it fails to compile.
 
 ```ts
 import { createRandomProvider } from "@solidora/random/deterministic";
@@ -194,11 +218,11 @@ random.generate({ atLeast: 1, atMost: 6, as: "whole" }); // 6, the last value re
 random.toShuffled({ from: ["a", "b", "c"] }); // ["c", "a", "b"]: the items at indexes 2, 0, 1
 ```
 
-A scripted value must be one the system provider could return for the same call, otherwise the call throws a `RangeError`. A fixed value of 42 passes `generate({ atLeast: 1, atMost: 42, as: "whole" })` but throws on `atMost: 41`, on `below: 42`, or as a whole draw when the value is 2.5. A picked index must exist in `from` and have chances above 0. `withHappensBeing(true)` throws when the chances are 0, and `false` when the event is certain. A shuffle order must hold as many indexes as `from` has items.
+A declared value must be one the system provider could return for the same call, otherwise the call throws a `RangeError`. A fixed value of 42 passes `generate({ atLeast: 1, atMost: 42, as: "whole" })` but throws on `atMost: 41`, on `below: 42`, or as a whole draw when the value is 2.5. A picked index must exist in `from` and have chances above 0. `withHappensBeing(true)` throws when the chances are 0, and `false` when the event is certain. A shuffle order must hold as many indexes as `from` has items. A `Many` list must hold `count` values, all different when `distinct` is `true`.
 
 ### Seeded
 
-`asSeeded()` draws from a pseudorandom generator. The same seed gives the same values, in every release and on every runtime.
+`asSeeded()` draws from a pseudorandom generator. The same seed gives the same values on every runtime. A release that changes seeded values is a breaking change and says so in the changelog.
 
 ```ts
 import {
@@ -218,6 +242,7 @@ random.algorithm.name; // "sfc32"
 ```
 
 - The seed is a safe integer or a string, `0` by default. Without `withSeed()`, the provider is still deterministic. To vary runs, pass a seed explicitly and log it, for example `withSeed(Date.now())`, so a failing run can be replayed.
+- Each value produced uses the generator once or more, even when the result is forced (a range of one value, a single item, a certain event). So adding or removing a call shifts the values after it, whatever that call returns.
 - The algorithm is `sfc32` by default, and that default will not change. `mulberry32` is smaller and faster, with a shorter period. Algorithms are passed as values, so a bundle only holds the ones it imports.
 
 ### Call order
@@ -252,7 +277,7 @@ export async function retry<T>(
 }
 ```
 
-In a test, `createRandomProvider().asSequential().withGeneratedValues([50, 100, 200]).create()` from `@solidora/random/deterministic` scripts the three delays, and throws if one of them falls outside its cap.
+In a test, `createRandomProvider().asSequential().withGeneratedValues([50, 100, 200]).create()` from `@solidora/random/deterministic` declares the three delays, and throws if one of them falls outside its cap.
 
 ## License
 

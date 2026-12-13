@@ -7,6 +7,16 @@ export interface IPreparedRange {
   readonly sample: (source: IRandomSource) => number;
   /** Tells whether the range holds `value`. */
   readonly admits: (value: number) => boolean;
+  /**
+   * How many numbers the range holds: whole numbers, or floating-point numbers for a
+   * fractional range. Past 2^53 the count is approximate, which only matters for comparisons
+   * against counts nobody can draw.
+   */
+  readonly size: number;
+  /** The number at `position` among the numbers of the range, in increasing order. */
+  readonly at: (position: number) => number;
+  /** Whether the range holds whole or fractional numbers. */
+  readonly as: "whole" | "fractional";
 }
 
 type Bound = { value: number; exclusive: boolean };
@@ -67,6 +77,9 @@ function prepareWhole(lower: Bound, upper: Bound): IPreparedRange {
   return {
     sample: (source) => min + source.generateWhole(count),
     admits: (value) => Number.isInteger(value) && value >= min && value <= max,
+    size: count,
+    at: (position) => min + position,
+    as: "whole",
   };
 }
 
@@ -83,7 +96,24 @@ function prepareFractional(lower: Bound, upper: Bound): IPreparedRange {
       return Math.min(Math.max(lower.value * (1 - u) + upper.value * u, min), max);
     },
     admits: (value) => value >= min && value <= max,
+    size: Number(orderedKey(max) - orderedKey(min) + 1n),
+    at: (position) => fromOrderedKey(orderedKey(min) + BigInt(position)),
+    as: "fractional",
   };
+}
+
+/**
+ * Maps a float to an integer that keeps the order of floats, one apart for neighbors:
+ * its bits when positive, minus the bits of its opposite when negative. `-0` maps to `0`.
+ */
+function orderedKey(value: number): bigint {
+  const bits = new BigInt64Array(new Float64Array([Math.abs(value)]).buffer)[0];
+  return value < 0 ? -bits : bits;
+}
+
+function fromOrderedKey(key: bigint): number {
+  const value = new Float64Array(new BigInt64Array([key < 0n ? -key : key]).buffer)[0];
+  return key < 0n ? -value : value;
 }
 
 /** The smallest number above `value`. */
