@@ -251,11 +251,11 @@ Builder methods come after `asFixed()`, `asSequential()` or `asSeeded()`, in any
 
 ## Example: retry with exponential backoff and jitter
 
-Randomness and time are both injected, so the test controls the delays exactly. This uses [Time-Provider](https://github.com/jaenyf/time-provider) for the waiting.
+Randomness and time are both injected, so the test controls the delays exactly. This uses [@solidora/time](https://github.com/solidora/time-ts) for the waiting.
 
 ```ts
 import type { IRandomNumberGenerator } from "@solidora/random";
-import type { ITimeProvider } from "@time-provider/core";
+import type { ITimeProvider } from "@solidora/time";
 
 export async function retry<T>(
   operation: () => Promise<T>,
