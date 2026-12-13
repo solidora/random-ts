@@ -177,14 +177,14 @@ jobs:
     if: ${{ !cancelled() && needs.publish.result == 'success' }}
     permissions:
       contents: write
-    uses: solidora/_workflows/.github/workflows/ts-attach-release-artifacts.yml@v1
+    uses: solidora/_workflows/.github/workflows/ts-attach-release-artifacts.yml@2cc3448062bd806c95d957a11b2a671787569ae6 # main, until v1.0.0 is tagged
     with:
       paths: ${{ needs.resolve-publish-targets.outputs.paths }}
 
   notify-website:
     needs: attach-release-artifacts
     if: github.ref_name == 'main'
-    uses: solidora/_workflows/.github/workflows/notify-website.yml@v1
+    uses: solidora/_workflows/.github/workflows/notify-website.yml@2cc3448062bd806c95d957a11b2a671787569ae6 # main, until v1.0.0 is tagged
     with:
       tags: ${{ needs.attach-release-artifacts.outputs.tags }}
     secrets:
