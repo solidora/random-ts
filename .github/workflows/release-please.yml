@@ -103,88 +103,33 @@ jobs:
     needs: resolve-publish-targets
     permissions:
       contents: read
-    runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        path: ${{ fromJson(needs.resolve-publish-targets.outputs.paths) }}
-
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-
-      - uses: voidzero-dev/setup-vp@cab1ab9eaff52d4857875f4f2c016e36af8f2c76 # v1.22.0
-        with:
-          node-version-file: ".node-version"
-          cache-toolchain: true
-          cache-save: false
-          registry-url: "https://registry.npmjs.org"
-          scope: "@solidora"
-          cache: false
-          run-install: false
-
-      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed # v2.0.5
-        with:
-          deno-version: v2.x
-
-      - run: vp install --frozen-lockfile
-
-      - name: Dry-run publish ${{ matrix.path }}
-        working-directory: ${{ matrix.path }}
-        run: vp run release:dry-run
+    uses: solidora/_workflows/.github/workflows/ts-publish.yml@12b148e73247968f5bee6dff7448608e06b7c717 # main, until v1.0.0 is tagged
+    with:
+      paths: ${{ needs.resolve-publish-targets.outputs.paths }}
+      dry-run: true
 
   publish:
     needs: [release, post-release-updates, resolve-publish-targets, publish-dry-run]
     permissions:
       contents: read
       id-token: write
-    runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        path: ${{ fromJson(needs.resolve-publish-targets.outputs.paths) }}
+    uses: solidora/_workflows/.github/workflows/ts-publish.yml@12b148e73247968f5bee6dff7448608e06b7c717 # main, until v1.0.0 is tagged
+    with:
+      paths: ${{ needs.resolve-publish-targets.outputs.paths }}
 
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-
-      - uses: voidzero-dev/setup-vp@cab1ab9eaff52d4857875f4f2c016e36af8f2c76 # v1.22.0
-        with:
-          node-version-file: ".node-version"
-          cache-toolchain: true
-          cache-save: false
-          registry-url: "https://registry.npmjs.org"
-          scope: "@solidora"
-          cache: false
-          run-install: false
-
-      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed # v2.0.5
-        with:
-          deno-version: v2.x
-
-      - run: vp install --frozen-lockfile
-
-      # The root config caches package.json scripts, and a cached command only receives an
-      # allowlisted environment: GITHUB_ACTIONS and ACTIONS_ID_TOKEN_REQUEST_* are dropped, so
-      # deno can't publish tokenlessly. --no-cache passes the full environment, and also rules
-      # out replaying a cached publish that never reaches the registries.
-      - name: Publish ${{ matrix.path }}
-        working-directory: ${{ matrix.path }}
-        run: vp run --no-cache release
-
-  # Attaches each released package's .tgz to its GitHub release. The docs site builds the API
-  # reference from those files, so this repo carries no doc tooling.
   attach-release-artifacts:
     needs: [resolve-publish-targets, publish]
     if: ${{ !cancelled() && needs.publish.result == 'success' }}
     permissions:
       contents: write
-    uses: solidora/_workflows/.github/workflows/ts-attach-release-artifacts.yml@2cc3448062bd806c95d957a11b2a671787569ae6 # main, until v1.0.0 is tagged
+    uses: solidora/_workflows/.github/workflows/ts-attach-release-artifacts.yml@12b148e73247968f5bee6dff7448608e06b7c717 # main, until v1.0.0 is tagged
     with:
       paths: ${{ needs.resolve-publish-targets.outputs.paths }}
 
   notify-website:
     needs: attach-release-artifacts
     if: github.ref_name == 'main'
-    uses: solidora/_workflows/.github/workflows/notify-website.yml@2cc3448062bd806c95d957a11b2a671787569ae6 # main, until v1.0.0 is tagged
+    uses: solidora/_workflows/.github/workflows/notify-website.yml@12b148e73247968f5bee6dff7448608e06b7c717 # main, until v1.0.0 is tagged
     with:
       tags: ${{ needs.attach-release-artifacts.outputs.tags }}
     secrets:
