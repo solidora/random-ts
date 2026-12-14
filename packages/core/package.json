@@ -67,6 +67,8 @@
     "release:dry-run": "vp pm stage publish --dry-run && deno publish --dry-run"
   },
   "engines": {
-    "node": "^18.18.0 || >=20.4.0"
+    "bun": ">=1.0.23",
+    "deno": ">=1.43",
+    "node": ">=20.4.0"
   }
 }
