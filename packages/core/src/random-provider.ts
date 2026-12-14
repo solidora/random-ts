@@ -7,6 +7,7 @@ import {
   shuffleInPlace,
 } from "./sampling.ts";
 import type { IRandomSource } from "./sources.ts";
+import type { IManyRequest } from "./validation.ts";
 import { assertArray, assertEnough, readChoices, readLikelihood, readMany } from "./validation.ts";
 import type {
   IPseudoRandomAlgorithm,
@@ -51,19 +52,24 @@ export class RandomProvider implements IRandomProvider {
     const request = readMany(options);
     if (Array.isArray(options.from) && options.from.length === 0 && request.count === 0) return [];
     const { values, chances } = readChoices(options.from);
-    let indexes: number[];
-    if (!request.distinct) {
-      indexes = Array.from({ length: request.count }, () =>
-        drawIndex(this.#source, values.length, chances),
-      );
-    } else if (chances === undefined) {
-      assertEnough(request, values.length, "values");
-      indexes = drawDistinctPositions(this.#source, values.length, request.count);
-    } else {
-      assertEnough(request, chances.filter((c) => c > 0).length, "values with chances");
-      indexes = drawDistinctWeightedPositions(this.#source, chances, request.count);
-    }
+    const indexes = this.#drawManyIndexes(request, values.length, chances);
     return indexes.map((index) => values[index]);
+  }
+
+  #drawManyIndexes(
+    request: IManyRequest,
+    length: number,
+    chances: readonly number[] | undefined,
+  ): number[] {
+    if (!request.distinct) {
+      return Array.from({ length: request.count }, () => drawIndex(this.#source, length, chances));
+    }
+    if (chances === undefined) {
+      assertEnough(request, length, "values");
+      return drawDistinctPositions(this.#source, length, request.count);
+    }
+    assertEnough(request, chances.filter((c) => c > 0).length, "values with chances");
+    return drawDistinctWeightedPositions(this.#source, chances, request.count);
   }
 
   shuffle<T>(options: { from: T[] }): void {
