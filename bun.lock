@@ -20,9 +20,6 @@
     },
     "packages/test-e2e": {
       "name": "@solidora/random-test-e2e",
-      "dependencies": {
-        "@solidora/random": "workspace:*",
-      },
     },
   },
   "catalog": {
