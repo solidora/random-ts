@@ -279,6 +279,11 @@ export async function retry<T>(
 
 In a test, `createRandomProvider().asSequential().withGeneratedValues([50, 100, 200]).create()` from `@solidora/random/deterministic` declares the three delays, and throws if one of them falls outside its cap.
 
+## Minimum requirements
+
+- TypeScript: 5.2 or later
+- Node.js: `>=20.4.0`, Deno: `>=1.43`, or Bun: `>=1.0.23`
+
 ## License
 
 [MIT](https://github.com/solidora/random-ts/blob/main/LICENSE)

@@ -1,9 +1,9 @@
 import { describe, expect, test } from "vite-plus/test";
-import { createRandomProvider as createSystemRandomProvider } from "../../../core/dist/index.mjs";
+import { createRandomProvider as createSystemRandomProvider } from "@solidora/random";
 import {
   createRandomProvider as createDeterministicRandomProvider,
   mulberry32PseudoRandomAlgorithm,
-} from "../../../core/dist/deterministic.mjs";
+} from "@solidora/random/deterministic";
 import { describeRandomProviderContract } from "../../../core/test/contract.ts";
 
 const d6 = { atLeast: 1, atMost: 6, as: "whole" } as const;
