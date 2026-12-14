@@ -19,7 +19,7 @@ permissions:
 
 jobs:
   lint-commits:
-    uses: solidora/_workflows/.github/workflows/ts-lint-commits.yml@9532bd11ae82feaec01a5d347d84d57d206fcbed # main, until v1.0.0 is tagged
+    uses: solidora/_workflows/.github/workflows/lint-commits.yml@ac0adde2ca48164a46247a718b29ff074112d81f # main, until v1.0.0 is tagged
 
   dependency-review:
     # Fails a pull request that adds a dependency with a known advisory.
@@ -28,7 +28,7 @@ jobs:
     if: github.event_name == 'pull_request' && github.event.action != 'edited'
     permissions:
       contents: read
-    uses: solidora/_workflows/.github/workflows/ts-dependency-review.yml@9532bd11ae82feaec01a5d347d84d57d206fcbed # main, until v1.0.0 is tagged
+    uses: solidora/_workflows/.github/workflows/ts-dependency-review.yml@ac0adde2ca48164a46247a718b29ff074112d81f # main, until v1.0.0 is tagged
 
   build-test:
     # Ensure project build, tests pass and forward coverage to codecov
