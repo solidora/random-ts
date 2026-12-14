@@ -19,7 +19,7 @@ permissions:
 
 jobs:
   lint-commits:
-    uses: solidora/_workflows/.github/workflows/lint-commits.yml@ac0adde2ca48164a46247a718b29ff074112d81f # main, until v1.0.0 is tagged
+    uses: solidora/_workflows/.github/workflows/lint-commits.yml@076b8c11c15e97d8505793c15126cce376ab8e31 # main, until v1.0.0 is tagged
 
   dependency-review:
     # Fails a pull request that adds a dependency with a known advisory.
@@ -28,7 +28,7 @@ jobs:
     if: github.event_name == 'pull_request' && github.event.action != 'edited'
     permissions:
       contents: read
-    uses: solidora/_workflows/.github/workflows/ts-dependency-review.yml@ac0adde2ca48164a46247a718b29ff074112d81f # main, until v1.0.0 is tagged
+    uses: solidora/_workflows/.github/workflows/ts-dependency-review.yml@076b8c11c15e97d8505793c15126cce376ab8e31 # main, until v1.0.0 is tagged
 
   build-test:
     # Ensure project build, tests pass and forward coverage to codecov
@@ -76,17 +76,9 @@ jobs:
       - run: vp test --coverage
       - run: test -f coverage/lcov.info
 
-      - name: Upload coverage to Codecov
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7
+      # Coverage on success, test results even when tests fail; both on main pushes only.
+      - name: Upload to Codecov
+        if: ${{ !cancelled() }}
+        uses: solidora/_workflows/actions/upload-codecov@076b8c11c15e97d8505793c15126cce376ab8e31 # main, until v1.0.0 is tagged
         with:
-          use_oidc: true
-          files: coverage/lcov.info
-
-      - name: Upload test results to Codecov
-        if: ${{ !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main' }}
-        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7
-        with:
-          use_oidc: true
-          files: test-report.junit.xml
-          report_type: test_results
+          job-status: ${{ job.status }}
