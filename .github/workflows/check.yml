@@ -19,7 +19,7 @@ permissions:
 
 jobs:
   lint-commits:
-    uses: solidora/_workflows/.github/workflows/lint-commits.yml@076b8c11c15e97d8505793c15126cce376ab8e31 # main, until v1.0.0 is tagged
+    uses: solidora/_workflows/.github/workflows/lint-commits.yml@a6986c33476017de9ebd0c4a4c7db8d39324f23a # main, until v1.0.0 is tagged
 
   dependency-review:
     # Fails a pull request that adds a dependency with a known advisory.
@@ -28,7 +28,7 @@ jobs:
     if: github.event_name == 'pull_request' && github.event.action != 'edited'
     permissions:
       contents: read
-    uses: solidora/_workflows/.github/workflows/ts-dependency-review.yml@076b8c11c15e97d8505793c15126cce376ab8e31 # main, until v1.0.0 is tagged
+    uses: solidora/_workflows/.github/workflows/ts-dependency-review.yml@a6986c33476017de9ebd0c4a4c7db8d39324f23a # main, until v1.0.0 is tagged
 
   build-test:
     # Ensure project build, tests pass and forward coverage to codecov
@@ -79,7 +79,7 @@ jobs:
       - run: vp test --coverage
       - run: test -f coverage/lcov.info
 
-      - uses: solidora/_workflows/actions/fallow-quality@ef0e8874ad66e4cd351c062e26a74a0160e0c74a # main, until v1.0.0 is tagged
+      - uses: solidora/_workflows/actions/fallow-quality@a6986c33476017de9ebd0c4a4c7db8d39324f23a # main, until v1.0.0 is tagged
         with:
           run-mutation: ${{ env.RUN_MUTATION }}
           badge-prefix: random-ts
@@ -89,6 +89,12 @@ jobs:
       # Coverage on success, test results even when tests fail; both on main pushes only.
       - name: Upload to Codecov
         if: ${{ !cancelled() }}
-        uses: solidora/_workflows/actions/upload-codecov@076b8c11c15e97d8505793c15126cce376ab8e31 # main, until v1.0.0 is tagged
+        uses: solidora/_workflows/actions/upload-codecov@a6986c33476017de9ebd0c4a4c7db8d39324f23a # main, until v1.0.0 is tagged
         with:
           job-status: ${{ job.status }}
+
+      - uses: solidora/_workflows/actions/tests-count-badge@a6986c33476017de9ebd0c4a4c7db8d39324f23a # main, until v1.0.0 is tagged
+        with:
+          badge-prefix: random-ts
+          gist-id: ${{ vars.SOLIDORA_SHARED_GIST_ID }}
+          gist-token: ${{ secrets.SOLIDORA_SHARED_GIST_TOKEN }}
