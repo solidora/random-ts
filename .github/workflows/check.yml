@@ -83,8 +83,8 @@ jobs:
         with:
           run-mutation: ${{ env.RUN_MUTATION }}
           badge-prefix: random-ts
-          gist-id: 5c996e614c598efb1231d96c28444493
-          gist-token: ${{ secrets.GIST_TESTS_COUNTER_SECRET }}
+          gist-id: ${{ vars.SOLIDORA_SHARED_GIST_ID }}
+          gist-token: ${{ secrets.SOLIDORA_SHARED_GIST_TOKEN }}
 
       # Coverage on success, test results even when tests fail; both on main pushes only.
       - name: Upload to Codecov
