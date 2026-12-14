@@ -41,6 +41,9 @@ jobs:
       pull-requests: read
       # Codecov authenticates the upload through GitHub OIDC, so no CODECOV_TOKEN secret is needed.
       id-token: write
+    env:
+      # A push to a branch with an open PR also runs as pull_request - mutate once, not twice.
+      RUN_MUTATION: ${{ github.event_name == 'pull_request' || github.ref == 'refs/heads/main' }}
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -75,6 +78,13 @@ jobs:
 
       - run: vp test --coverage
       - run: test -f coverage/lcov.info
+
+      - uses: solidora/_workflows/actions/fallow-quality@SHA # main, until v1.0.0 is tagged
+        with:
+          run-mutation: ${{ env.RUN_MUTATION }}
+          badge-prefix: random-ts
+          gist-id: 5c996e614c598efb1231d96c28444493
+          gist-token: ${{ secrets.GIST_TESTS_COUNTER_SECRET }}
 
       # Coverage on success, test results even when tests fail; both on main pushes only.
       - name: Upload to Codecov
