@@ -26,6 +26,10 @@ export default defineConfig({
         command: "vp check && vp run -r check",
         cache: { input: [{ auto: true }, "!coverage/**"] },
       },
+      mutation: {
+        command: "fallow mutation packages/core/src --format json -o reports/mutation/fallow.json",
+        cache: false,
+      },
     },
   },
   resolve: {

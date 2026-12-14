@@ -6,17 +6,19 @@
   ],
   "type": "module",
   "scripts": {
-    "ready": "vp run fetch-specs && vp run build && vp run check && vp run verify-packages && vp run test --coverage",
+    "ready": "vp run fetch-specs && vp run build && vp run check && vp run verify-packages && vp run test --coverage && vp run fallow && vp run mutation",
     "prepare": "vp config",
     "build": "vp run -r build",
-    "clean": "rimraf -g node_modules packages/**/dist/** packages/**/node_modules/** coverage/*",
+    "clean": "rimraf -g node_modules packages/**/dist/** packages/**/node_modules/** coverage/* reports/mutation",
     "test": "vp test",
+    "fallow": "fallow --coverage coverage/coverage-final.json",
     "verify-packages": "node scripts/verify-packages.ts",
     "fetch-specs": "node scripts/fetch-specs.ts"
   },
   "devDependencies": {
     "@types/node": "26.6.11",
     "@vitest/coverage-v8": "5.1.2",
+    "fallow": "^3.53.0",
     "rimraf": "^6.1.4",
     "typescript": "^7.0.2",
     "vite-plus": "catalog:",

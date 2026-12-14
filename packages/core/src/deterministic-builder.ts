@@ -180,6 +180,21 @@ function assertPermutation(order: readonly number[]): void {
   }
 }
 
+function assertGeneratable(value: number): void {
+  if (typeof value !== "number" || !Number.isFinite(value)) {
+    throw new RangeError(`The declared value ${String(value)} cannot be generated`);
+  }
+}
+
+function assertOutcome(outcome: boolean): void {
+  if (typeof outcome !== "boolean") throw new TypeError("Outcomes must be booleans");
+}
+
+/** Builds a role from its declared values, or nothing when the role was not declared. */
+function role<T, R>(declared: T | undefined, build: (declared: T) => R): R | undefined {
+  return declared === undefined ? undefined : build(declared);
+}
+
 /** Holds each role's declared values, then builds a provider with exactly those roles. */
 class DeclaredRandomProviderBuilder {
   protected numbers: readonly number[] | undefined;
@@ -191,33 +206,25 @@ class DeclaredRandomProviderBuilder {
 
   create(): object {
     const roles = [
-      this.numbers &&
-        deterministicGenerator(
-          checked("generated values", this.numbers, (value) => {
-            if (typeof value !== "number" || !Number.isFinite(value)) {
-              throw new RangeError(`The declared value ${String(value)} cannot be generated`);
-            }
-          }),
-        ),
-      this.numberLists &&
-        deterministicManyGenerator(
-          checked("generated value lists", this.numberLists, assertNumberList),
-        ),
-      this.indexes &&
-        deterministicPicker(
-          checked("picked indexes", this.indexes, (i) => assertCount("index", i, 0)),
-        ),
-      this.indexLists &&
-        deterministicManyPicker(checked("picked index lists", this.indexLists, assertIndexList)),
-      this.outcomes &&
-        deterministicEventDecider(
-          checked("outcomes", this.outcomes, (outcome) => {
-            if (typeof outcome !== "boolean") throw new TypeError("Outcomes must be booleans");
-          }),
-        ),
-      this.orders &&
-        deterministicShuffler(checked("shuffle orders", this.orders, assertPermutation)),
-    ].filter((role) => role !== undefined);
+      role(this.numbers, (values) =>
+        deterministicGenerator(checked("generated values", values, assertGeneratable)),
+      ),
+      role(this.numberLists, (lists) =>
+        deterministicManyGenerator(checked("generated value lists", lists, assertNumberList)),
+      ),
+      role(this.indexes, (indexes) =>
+        deterministicPicker(checked("picked indexes", indexes, (i) => assertCount("index", i, 0))),
+      ),
+      role(this.indexLists, (lists) =>
+        deterministicManyPicker(checked("picked index lists", lists, assertIndexList)),
+      ),
+      role(this.outcomes, (outcomes) =>
+        deterministicEventDecider(checked("outcomes", outcomes, assertOutcome)),
+      ),
+      role(this.orders, (orders) =>
+        deterministicShuffler(checked("shuffle orders", orders, assertPermutation)),
+      ),
+    ].filter((built) => built !== undefined);
     if (roles.length === 0) throw new TypeError("Declare at least one role before `create()`");
     return Object.assign({}, ...roles) as object;
   }

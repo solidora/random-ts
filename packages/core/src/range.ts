@@ -46,14 +46,7 @@ function readBound(range: object, inclusiveKey: string, exclusiveKey: string): B
  * goes beyond safe integers.
  */
 export function prepareRange(range: RandomRange): IPreparedRange {
-  if (typeof range !== "object" || range === null) {
-    throw new TypeError("The range must be an object");
-  }
-  const lower = readBound(range, "atLeast", "above");
-  const upper = readBound(range, "atMost", "below");
-  if (lower.value > upper.value) {
-    throw new RangeError(`The lower bound ${lower.value} is above the upper bound ${upper.value}`);
-  }
+  const { lower, upper } = readBounds(range);
   switch (range.as) {
     case "whole":
       return prepareWhole(lower, upper);
@@ -64,11 +57,33 @@ export function prepareRange(range: RandomRange): IPreparedRange {
   }
 }
 
+function readBounds(range: RandomRange): { lower: Bound; upper: Bound } {
+  if (typeof range !== "object" || range === null) {
+    throw new TypeError("The range must be an object");
+  }
+  const lower = readBound(range, "atLeast", "above");
+  const upper = readBound(range, "atMost", "below");
+  if (lower.value > upper.value) {
+    throw new RangeError(`The lower bound ${lower.value} is above the upper bound ${upper.value}`);
+  }
+  return { lower, upper };
+}
+
+/** The smallest whole number the lower bound admits. */
+function firstWhole(lower: Bound): number {
+  return lower.exclusive ? Math.floor(lower.value) + 1 : Math.ceil(lower.value);
+}
+
+/** The largest whole number the upper bound admits. */
+function lastWhole(upper: Bound): number {
+  return upper.exclusive ? Math.ceil(upper.value) - 1 : Math.floor(upper.value);
+}
+
 function prepareWhole(lower: Bound, upper: Bound): IPreparedRange {
-  const min = lower.exclusive ? Math.floor(lower.value) + 1 : Math.ceil(lower.value);
-  const max = upper.exclusive ? Math.ceil(upper.value) - 1 : Math.floor(upper.value);
+  const min = firstWhole(lower);
+  const max = lastWhole(upper);
   const count = max - min + 1;
-  if (!Number.isSafeInteger(min) || !Number.isSafeInteger(max) || !Number.isSafeInteger(count)) {
+  if (![min, max, count].every((n) => Number.isSafeInteger(n))) {
     throw new RangeError("A whole range must stay within safe integers");
   }
   if (count < 1) {

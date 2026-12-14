@@ -62,22 +62,28 @@ export interface ILikelihood {
 /** @throws {TypeError | RangeError} If the likelihood is malformed or out of bounds. */
 export function readLikelihood(likelihood: Likelihood): ILikelihood {
   const { chances, outOf, probability } = likelihood as Partial<Record<string, unknown>>;
-  if (probability === undefined) {
-    if (chances === undefined || outOf === undefined) {
-      throw new TypeError("`happens` needs either `chances` and `outOf`, or `probability`");
-    }
-    assertCount("outOf", outOf, 1);
-    assertCount("chances", chances, 0);
-    if (chances > outOf) throw new RangeError("`chances` cannot exceed `outOf`");
-    return {
-      impossible: chances === 0,
-      certain: chances === outOf,
-      decide: (source) => source.generateWhole(outOf) < chances,
-    };
-  }
+  if (probability === undefined) return readChances(chances, outOf);
   if (chances !== undefined || outOf !== undefined) {
     throw new TypeError("`happens` takes `chances` and `outOf`, or `probability`, not both");
   }
+  return readProbability(probability);
+}
+
+function readChances(chances: unknown, outOf: unknown): ILikelihood {
+  if (chances === undefined || outOf === undefined) {
+    throw new TypeError("`happens` needs either `chances` and `outOf`, or `probability`");
+  }
+  assertCount("outOf", outOf, 1);
+  assertCount("chances", chances, 0);
+  if (chances > outOf) throw new RangeError("`chances` cannot exceed `outOf`");
+  return {
+    impossible: chances === 0,
+    certain: chances === outOf,
+    decide: (source) => source.generateWhole(outOf) < chances,
+  };
+}
+
+function readProbability(probability: unknown): ILikelihood {
   if (typeof probability !== "number") throw new TypeError("`probability` must be a number");
   if (!(probability >= 0 && probability <= 1)) {
     throw new RangeError(`\`probability\` must be from 0 to 1, got ${probability}`);
