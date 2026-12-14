@@ -4,6 +4,9 @@
 [![jsr](https://img.shields.io/jsr/v/@solidora/random?cacheSeconds=43200)](https://jsr.io/@solidora/random)
 [![check](https://github.com/solidora/random-ts/actions/workflows/check.yml/badge.svg)](https://github.com/solidora/random-ts/actions/workflows/check.yml)
 [![codecov](https://codecov.io/gh/solidora/random-ts/graph/badge.svg)](https://codecov.io/gh/solidora/random-ts)
+[![Node.js >=20.4](https://img.shields.io/badge/node-%3E%3D20.4-blue?logo=node.js&logoColor=white&cacheSeconds=43200)](https://github.com/solidora/random-ts/blob/main/packages/core/package.json)
+[![Deno >=1.43](https://img.shields.io/badge/deno-%3E%3D1.43-blue?logo=deno&logoColor=white&cacheSeconds=43200)](https://github.com/solidora/random-ts/blob/main/packages/core/package.json)
+[![Bun >=1.0.23](https://img.shields.io/badge/bun-%3E%3D1.0.23-blue?logo=bun&logoColor=white&cacheSeconds=43200)](https://github.com/solidora/random-ts/blob/main/packages/core/package.json)
 [![dependencies](https://img.shields.io/badge/dependencies-0-brightgreen?cacheSeconds=43200)](https://www.npmjs.com/package/@solidora/random?activeTab=dependencies)
 [![license](https://img.shields.io/npm/l/@solidora/random?cacheSeconds=43200)](https://github.com/solidora/random-ts/blob/main/LICENSE)
 
