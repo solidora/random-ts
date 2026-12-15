@@ -1,0 +1,43 @@
+name: Pull request
+
+# What only a pull request can check. Everything else runs once per pushed commit in push.yml,
+# and GitHub shows those checks on the pull request too.
+on:
+  pull_request:
+    types: [opened, edited, reopened, synchronize]
+
+concurrency:
+  group: pull-request-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    name: "[solidora/_workflows] Lint the pull request"
+    # The PR's commits and its title, the future squash commit message.
+    uses: solidora/_workflows/.github/workflows/lint-commits.yml@0bc331d705ad07eeafb5b675afe2c72e3caa8634 # main, until v1.0.0 is tagged
+
+  dependency-review:
+    name: "[solidora/_workflows] Review dependencies"
+    # Fails a pull request that adds a dependency with a known advisory.
+    needs: lint
+    # Nothing about a PR title edit can change a dependency.
+    if: github.event.action != 'edited'
+    uses: solidora/_workflows/.github/workflows/ts-dependency-review.yml@0bc331d705ad07eeafb5b675afe2c72e3caa8634 # main, until v1.0.0 is tagged
+
+  check:
+    # push.yml runs on push, but these branches start no push run here: a fork's branch lives in the
+    # fork, and release-please pushes with GITHUB_TOKEN, which starts no workflow.
+    if: >-
+      github.event.action != 'edited' && (
+        github.event.pull_request.head.repo.fork ||
+        startsWith(github.head_ref, 'release-please--')
+      )
+    permissions:
+      contents: read
+      pull-requests: read
+      id-token: write
+    uses: ./.github/workflows/push.yml
+    secrets: inherit

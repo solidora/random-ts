@@ -57,7 +57,7 @@ jobs:
       - run: vp install --frozen-lockfile
       - run: vp run build
 
-      # Check runs this on the merge commit, but release-please has bumped the versions since.
+      # Push runs this on the merge commit, but release-please has bumped the versions since.
       # This is the only run against the tree that actually gets published, and publish waits on it.
       - name: Verify the packed packages
         run: vp run verify-packages
