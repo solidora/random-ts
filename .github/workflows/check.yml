@@ -56,6 +56,10 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
+      # How this workflow names what it takes from the shared solidora repositories.
+      - name: "[solidora/_workflows] Check workflow conventions"
+        uses: solidora/_workflows/actions/workflow-conventions@e54f53d4fdc9a0dad1013b9c82ec9c4f5c18c4fc # TEMPORARY: ai/feat/workflow-conventions, repin to main after merge
+
       - uses: voidzero-dev/setup-vp@cab1ab9eaff52d4857875f4f2c016e36af8f2c76 # v1.22.0
         with:
           node-version-file: ".node-version"
