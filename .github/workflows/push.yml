@@ -1,0 +1,121 @@
+name: Push
+
+# Runs once per pushed commit: GitHub shows these checks on the commit's pull request too, so a
+# PR does not run them a second time. What only a pull request can check lives in
+# pull-request.yml, which also calls this workflow for the PRs whose branch never runs it on push
+# (forks, and release-please's branch, pushed with GITHUB_TOKEN).
+on:
+  push:
+    branches: "**"
+  workflow_call:
+
+# A newer push makes the previous, still-running run obsolete - cancel it rather than let it
+# finish for nothing. github.ref is unique per branch (and per PR when called from
+# pull-request.yml). The group name is literal: in a called workflow github.workflow is the
+# caller's name, which would share the caller's own group.
+concurrency:
+  group: push-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  workflow-conventions:
+    name: "[solidora/_workflows] Check workflow conventions"
+    # How the workflows name and pin what they take from the shared solidora repositories. Its own
+    # job, so a temporary pin to an unmerged _workflows branch stays red here without hiding the rest.
+    uses: solidora/_workflows/.github/workflows/workflow-conventions.yml@0bc331d705ad07eeafb5b675afe2c72e3caa8634 # main, until v1.0.0 is tagged
+
+  lint-commits:
+    name: "[solidora/_workflows] Lint commits"
+    uses: solidora/_workflows/.github/workflows/lint-commits.yml@0bc331d705ad07eeafb5b675afe2c72e3caa8634 # main, until v1.0.0 is tagged
+
+  runtime-floor:
+    name: "[solidora/_workflows] Runtime floor"
+    # The built packages on the oldest Node, Bun and Deno their engines field supports.
+    needs: lint-commits
+    uses: solidora/_workflows/.github/workflows/ts-runtime-floor.yml@0bc331d705ad07eeafb5b675afe2c72e3caa8634 # main, until v1.0.0 is tagged
+
+  build-test:
+    # Ensure project build, tests pass and forward coverage to codecov
+    needs: lint-commits
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+      # Codecov authenticates the upload through GitHub OIDC, so no CODECOV_TOKEN secret is needed.
+      id-token: write
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - uses: voidzero-dev/setup-vp@cab1ab9eaff52d4857875f4f2c016e36af8f2c76 # v1.22.0
+        with:
+          node-version-file: ".node-version"
+          cache-toolchain: true
+          cache: true
+          cache-save: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+
+      # Each package's `check` script also dry-runs its JSR publish.
+      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed # v2.0.5
+        with:
+          deno-version: v2.x
+
+      - run: vp install --frozen-lockfile
+
+      # Package metadata nothing else checks: runtime floors, release registration, badges, keywords, peers.
+      - name: "[solidora/_workflows] Check workspace conventions"
+        uses: solidora/_workflows/actions/workspace-conventions@0bc331d705ad07eeafb5b675afe2c72e3caa8634 # main, until v1.0.0 is tagged
+
+      - run: vp run build
+      - run: vp run check
+
+      # The test suites import the build output by path, so they never see the
+      # tarball npm would actually publish. Pack it and check it here instead.
+      - run: vp run verify-packages
+
+      # The e2e smoke scenarios on this Node; the floor runtimes run in the runtime-floor job.
+      - run: vp run @solidora/random-test-e2e#e2e
+
+      # The built types on the README minimum TypeScript (5.2), with the shared action's locked compiler.
+      - name: "[solidora/_workflows] Check types on the TypeScript floor"
+        uses: solidora/_workflows/actions/typescript-floor@0bc331d705ad07eeafb5b675afe2c72e3caa8634 # main, until v1.0.0 is tagged
+        with:
+          projects: |
+            packages/test-e2e/tsconfig.ts-5.2.json
+            packages/test-e2e/tsconfig.ts-5.2.cjs.json
+
+      # Golden values shared by every language port. Bump the SHA to take a new version;
+      # `vp run fetch-specs` reads it from here for local runs.
+      - name: "[solidora/_shared-spec] Export the random golden values"
+        id: spec
+        uses: solidora/_shared-spec/random/export@d372a86a5b6e4dc9154b9f921d46cabad1d8d4c3
+      - env:
+          STREAMS: ${{ steps.spec.outputs.streams }}
+        run: mkdir -p packages/core/test/spec && cp "$STREAMS" packages/core/test/spec/
+
+      - run: vp test --coverage
+      - run: test -f coverage/lcov.info
+
+      - name: "[solidora/_workflows] Analyze code quality (fallow)"
+        uses: solidora/_workflows/actions/fallow-quality@0bc331d705ad07eeafb5b675afe2c72e3caa8634 # main, until v1.0.0 is tagged
+        with:
+          run-mutation: true
+          badge-prefix: random-ts
+          gist-id: ${{ vars.SOLIDORA_SHARED_GIST_ID }}
+          gist-token: ${{ secrets.SOLIDORA_SHARED_GIST_TOKEN }}
+
+      # Coverage on success, test results even when tests fail; both on main pushes only.
+      - name: "[solidora/_workflows] Upload coverage to Codecov"
+        if: ${{ !cancelled() }}
+        uses: solidora/_workflows/actions/upload-codecov@0bc331d705ad07eeafb5b675afe2c72e3caa8634 # main, until v1.0.0 is tagged
+        with:
+          job-status: ${{ job.status }}
+
+      - name: "[solidora/_workflows] Update the tests count badge"
+        uses: solidora/_workflows/actions/tests-count-badge@0bc331d705ad07eeafb5b675afe2c72e3caa8634 # main, until v1.0.0 is tagged
+        with:
+          badge-prefix: random-ts
+          gist-id: ${{ vars.SOLIDORA_SHARED_GIST_ID }}
+          gist-token: ${{ secrets.SOLIDORA_SHARED_GIST_TOKEN }}
