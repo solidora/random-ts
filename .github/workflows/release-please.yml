@@ -47,14 +47,10 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
-      - uses: voidzero-dev/setup-vp@cab1ab9eaff52d4857875f4f2c016e36af8f2c76 # v1.22.0
+      - name: "[solidora/_workflows] Set up the TypeScript toolchain"
+        uses: solidora/_workflows/actions/setup-ts@2503aaf5271276f6c75b2d384d857388c5053d1f # main, until v1.0.0 is tagged
         with:
-          node-version-file: ".node-version"
-          cache-toolchain: true
           cache-save: false
-          cache: true
-
-      - run: vp install --frozen-lockfile
       - run: vp run build
 
       # Push runs this on the merge commit, but release-please has bumped the versions since.
