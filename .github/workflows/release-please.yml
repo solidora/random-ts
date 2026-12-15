@@ -138,3 +138,14 @@ jobs:
       tags: ${{ needs.attach-release-artifacts.outputs.tags }}
     secrets:
       token: ${{ secrets.WEBSITE_DISPATCH_TOKEN }}
+
+  close-released-issues:
+    name: "[solidora/_workflows] Close released issues"
+    needs: [resolve-publish-targets, publish]
+    if: ${{ !cancelled() && needs.publish.result == 'success' }}
+    permissions:
+      contents: read
+      issues: write
+    uses: solidora/_workflows/.github/workflows/close-released-issues.yml@ae1a734ef8464d74bd793f030752202bcae9cc76 # main, until v1.0.0 is tagged
+    with:
+      paths: ${{ needs.resolve-publish-targets.outputs.paths }}
