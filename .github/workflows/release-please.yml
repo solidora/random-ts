@@ -104,7 +104,7 @@ jobs:
     needs: resolve-publish-targets
     permissions:
       contents: read
-    uses: solidora/_workflows/.github/workflows/ts-publish.yml@f710c9572434d0da6d13dcf970416cf5c3ba7ad4 # main, until v1.0.0 is tagged
+    uses: solidora/_workflows/.github/workflows/ts-publish.yml@e885fbed61f1410c50d9bd6e3b1d51a4594e3c99 # main, until v1.0.0 is tagged
     with:
       paths: ${{ needs.resolve-publish-targets.outputs.paths }}
       dry-run: true
@@ -115,7 +115,7 @@ jobs:
     permissions:
       contents: read
       id-token: write
-    uses: solidora/_workflows/.github/workflows/ts-publish.yml@f710c9572434d0da6d13dcf970416cf5c3ba7ad4 # main, until v1.0.0 is tagged
+    uses: solidora/_workflows/.github/workflows/ts-publish.yml@e885fbed61f1410c50d9bd6e3b1d51a4594e3c99 # main, until v1.0.0 is tagged
     with:
       paths: ${{ needs.resolve-publish-targets.outputs.paths }}
 
@@ -125,7 +125,7 @@ jobs:
     if: ${{ !cancelled() && needs.publish.result == 'success' }}
     permissions:
       contents: write
-    uses: solidora/_workflows/.github/workflows/ts-attach-release-artifacts.yml@f710c9572434d0da6d13dcf970416cf5c3ba7ad4 # main, until v1.0.0 is tagged
+    uses: solidora/_workflows/.github/workflows/ts-attach-release-artifacts.yml@e885fbed61f1410c50d9bd6e3b1d51a4594e3c99 # main, until v1.0.0 is tagged
     with:
       paths: ${{ needs.resolve-publish-targets.outputs.paths }}
 
@@ -133,7 +133,7 @@ jobs:
     name: "[solidora/_workflows] Notify the website"
     needs: attach-release-artifacts
     if: github.ref_name == 'main'
-    uses: solidora/_workflows/.github/workflows/notify-website.yml@f710c9572434d0da6d13dcf970416cf5c3ba7ad4 # main, until v1.0.0 is tagged
+    uses: solidora/_workflows/.github/workflows/notify-website.yml@e885fbed61f1410c50d9bd6e3b1d51a4594e3c99 # main, until v1.0.0 is tagged
     with:
       tags: ${{ needs.attach-release-artifacts.outputs.tags }}
     secrets:
