@@ -18,6 +18,17 @@ permissions:
   contents: read
 
 jobs:
+  workflow-conventions:
+    # How the workflows name and pin what they take from the shared solidora repositories. Its own
+    # job, so a temporary pin to an unmerged _workflows branch stays red here without hiding the rest.
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: "[solidora/_workflows] Check workflow conventions"
+        uses: solidora/_workflows/actions/workflow-conventions@7d6c77d0ec278d0eacb34d86d89e22d8bb8f5e3b # TEMPORARY: ai/feat/workflow-conventions, repin to main after merge
+
   lint-commits:
     name: "[solidora/_workflows] Lint commits"
     uses: solidora/_workflows/.github/workflows/lint-commits.yml@611de2ebaa7cca5bc554f9cdef0fe546973cab71 # main, until v1.0.0 is tagged
@@ -55,10 +66,6 @@ jobs:
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-
-      # How this workflow names what it takes from the shared solidora repositories.
-      - name: "[solidora/_workflows] Check workflow conventions"
-        uses: solidora/_workflows/actions/workflow-conventions@e54f53d4fdc9a0dad1013b9c82ec9c4f5c18c4fc # TEMPORARY: ai/feat/workflow-conventions, repin to main after merge
 
       - uses: voidzero-dev/setup-vp@cab1ab9eaff52d4857875f4f2c016e36af8f2c76 # v1.22.0
         with:
