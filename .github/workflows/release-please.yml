@@ -25,13 +25,13 @@ permissions:
 
 jobs:
   release:
-    name: "[solidora/_workflows] Release"
+    name: "[shared] Release"
     permissions:
       contents: write
       pull-requests: write
       issues: write
       id-token: write
-    uses: solidora/_workflows/.github/workflows/ts-release.yml@892e2a878894d970be1dabdc43ede2f291dbce41 # v0.1.0
+    uses: solidora/_workflows/.github/workflows/ts-release.yml@188c391f23dc27ae2731edc164bdaaadeb483449 # v0.2.0
     with:
       paths: ${{ inputs.paths }}
     secrets: inherit

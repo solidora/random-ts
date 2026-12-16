@@ -7,7 +7,10 @@ on:
     - cron: "0 4 */3 * *"
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   keepalive:
-    name: "[solidora/_workflows] Keep caches alive"
-    uses: solidora/_workflows/.github/workflows/cache-keepalive.yml@892e2a878894d970be1dabdc43ede2f291dbce41 # v0.1.0
+    name: "[shared] Keep caches alive"
+    uses: solidora/_workflows/.github/workflows/cache-keepalive.yml@188c391f23dc27ae2731edc164bdaaadeb483449 # v0.2.0
