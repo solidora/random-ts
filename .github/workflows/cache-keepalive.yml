@@ -13,4 +13,4 @@ permissions:
 jobs:
   keepalive:
     name: "[shared] Keep caches alive"
-    uses: solidora/_workflows/.github/workflows/cache-keepalive.yml@ab038d76014890560dfb94a84c400c601baa878a # v0.3.0
+    uses: solidora/_workflows/.github/workflows/cache-keepalive.yml@cc381032de1d682b221a72ea8d618b5fddeed1b5 # v0.3.1
