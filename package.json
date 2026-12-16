@@ -16,7 +16,7 @@
     "fetch-specs": "node scripts/fetch-specs.ts"
   },
   "devDependencies": {
-    "@types/node": "26.6.11",
+    "@types/node": "26.6.12",
     "@vitest/coverage-v8": "5.1.2",
     "fallow": "^3.53.0",
     "rimraf": "^6.1.4",
