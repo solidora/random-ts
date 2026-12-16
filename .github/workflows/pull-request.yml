@@ -17,7 +17,7 @@ permissions:
 jobs:
   pull-request:
     name: "[shared] Check the pull request"
-    uses: solidora/_workflows/.github/workflows/ts-pull-request.yml@188c391f23dc27ae2731edc164bdaaadeb483449 # v0.2.0
+    uses: solidora/_workflows/.github/workflows/ts-pull-request.yml@ab038d76014890560dfb94a84c400c601baa878a # v0.3.0
 
   check:
     # The pull requests whose branch starts no push run here (forks, release-please's branch) get
