@@ -22,51 +22,127 @@ permissions:
 
 jobs:
   workflow-conventions:
-    name: "[solidora/_workflows] Check workflow conventions"
+    name: "[shared] Check workflow conventions"
     # How the workflows name and pin what they take from the shared solidora repositories. Its own
     # job, so a temporary pin to an unmerged _workflows branch stays red here without hiding the rest.
-    uses: solidora/_workflows/.github/workflows/workflow-conventions.yml@892e2a878894d970be1dabdc43ede2f291dbce41 # v0.1.0
+    uses: solidora/_workflows/.github/workflows/workflow-conventions.yml@188c391f23dc27ae2731edc164bdaaadeb483449 # v0.2.0
 
   lint-commits:
-    name: "[solidora/_workflows] Lint commits"
-    uses: solidora/_workflows/.github/workflows/lint-commits.yml@892e2a878894d970be1dabdc43ede2f291dbce41 # v0.1.0
+    name: "[shared] Lint commits"
+    uses: solidora/_workflows/.github/workflows/lint-commits.yml@188c391f23dc27ae2731edc164bdaaadeb483449 # v0.2.0
 
   dependency-audit:
-    name: "[solidora/_workflows] Audit dependencies"
+    name: "[shared] Audit dependencies"
     # The whole tree from bun.lock: fails on advisories this push introduces, reports the rest.
-    uses: solidora/_workflows/.github/workflows/ts-dependency-audit.yml@892e2a878894d970be1dabdc43ede2f291dbce41 # v0.1.0
+    uses: solidora/_workflows/.github/workflows/ts-dependency-audit.yml@188c391f23dc27ae2731edc164bdaaadeb483449 # v0.2.0
 
-  runtime-floor:
-    name: "[solidora/_workflows] Runtime floor"
-    # The built packages on the oldest Node, Bun and Deno their engines field supports.
+  # Builds once; every job below restores its packages/*/dist instead of building again.
+  build:
+    name: "[shared] Build"
     needs: lint-commits
-    uses: solidora/_workflows/.github/workflows/ts-runtime-floor.yml@892e2a878894d970be1dabdc43ede2f291dbce41 # v0.1.0
+    uses: solidora/_workflows/.github/workflows/ts-build.yml@188c391f23dc27ae2731edc164bdaaadeb483449 # v0.2.0
 
-  build-test:
-    # Ensure project build, tests pass and forward coverage to codecov
-    needs: lint-commits
+  check:
+    needs: build
     runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      pull-requests: read
-      # Codecov authenticates the upload through GitHub OIDC, so no CODECOV_TOKEN secret is needed.
-      id-token: write
-
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       # Deno: each package's `check` script also dry-runs its JSR publish.
-      - name: "[solidora/_workflows] Set up the TypeScript toolchain"
-        uses: solidora/_workflows/actions/setup-ts@892e2a878894d970be1dabdc43ede2f291dbce41 # v0.1.0
+      - name: "[shared] Set up the TypeScript toolchain"
+        uses: solidora/_workflows/actions/setup-ts@188c391f23dc27ae2731edc164bdaaadeb483449 # v0.2.0
         with:
           deno: true
 
-      # Package metadata nothing else checks: runtime floors, release registration, badges, keywords, peers.
-      - name: "[solidora/_workflows] Check workspace conventions"
-        uses: solidora/_workflows/actions/workspace-conventions@892e2a878894d970be1dabdc43ede2f291dbce41 # v0.1.0
+      # The packages type-check against each other's built types.
+      - name: "[shared] Restore the build"
+        uses: solidora/_workflows/actions/restore-build@188c391f23dc27ae2731edc164bdaaadeb483449 # v0.2.0
 
-      - run: vp run build
+      # Package metadata nothing else checks: runtime floors, release registration, badges, keywords, peers.
+      - name: "[shared] Check workspace conventions"
+        uses: solidora/_workflows/actions/workspace-conventions@188c391f23dc27ae2731edc164bdaaadeb483449 # v0.2.0
+
       - run: vp run check
+
+  test:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: "[shared] Set up the TypeScript toolchain"
+        uses: solidora/_workflows/actions/setup-ts@188c391f23dc27ae2731edc164bdaaadeb483449 # v0.2.0
+
+      - name: "[shared] Restore the build"
+        uses: solidora/_workflows/actions/restore-build@188c391f23dc27ae2731edc164bdaaadeb483449 # v0.2.0
+
+      # Golden values shared by every language port. Bump the SHA to take a new version;
+      # `vp run fetch-specs` reads it from here for local runs.
+      - name: "[spec] Export the random golden values"
+        id: spec
+        uses: solidora/_shared-spec/random/export@d372a86a5b6e4dc9154b9f921d46cabad1d8d4c3
+      - env:
+          STREAMS: ${{ steps.spec.outputs.streams }}
+        run: mkdir -p packages/core/test/spec && cp "$STREAMS" packages/core/test/spec/
+
+      - run: vp test --coverage
+
+      # Coverage and the JUnit report, for the fallow, Codecov and tests count badge jobs.
+      - name: "[shared] Save the test reports"
+        uses: solidora/_workflows/actions/save-test-reports@188c391f23dc27ae2731edc164bdaaadeb483449 # v0.2.0
+
+  fallow:
+    name: "[shared] Fallow"
+    needs: test
+    uses: solidora/_workflows/.github/workflows/ts-fallow.yml@188c391f23dc27ae2731edc164bdaaadeb483449 # v0.2.0
+    with:
+      badge-prefix: random-ts
+      gist-id: ${{ vars.SOLIDORA_SHARED_GIST_ID }}
+    secrets:
+      gist-token: ${{ secrets.SOLIDORA_SHARED_GIST_TOKEN }}
+
+  codecov:
+    name: "[shared] Upload to Codecov"
+    needs: test
+    permissions:
+      contents: read
+      # Codecov authenticates the upload through GitHub OIDC, so no CODECOV_TOKEN secret is needed.
+      id-token: write
+    uses: solidora/_workflows/.github/workflows/upload-codecov.yml@188c391f23dc27ae2731edc164bdaaadeb483449 # v0.2.0
+
+  tests-count-badge:
+    name: "[shared] Tests count badge"
+    needs: test
+    uses: solidora/_workflows/.github/workflows/tests-count-badge.yml@188c391f23dc27ae2731edc164bdaaadeb483449 # v0.2.0
+    with:
+      badge-prefix: random-ts
+      gist-id: ${{ vars.SOLIDORA_SHARED_GIST_ID }}
+    secrets:
+      gist-token: ${{ secrets.SOLIDORA_SHARED_GIST_TOKEN }}
+
+  mutation:
+    name: "[shared] Mutation testing"
+    needs: build
+    uses: solidora/_workflows/.github/workflows/ts-mutation.yml@188c391f23dc27ae2731edc164bdaaadeb483449 # v0.2.0
+    with:
+      badge-prefix: random-ts
+      # The golden-streams tests read the shared golden values.
+      prepare: vp run fetch-specs
+      gist-id: ${{ vars.SOLIDORA_SHARED_GIST_ID }}
+    secrets:
+      gist-token: ${{ secrets.SOLIDORA_SHARED_GIST_TOKEN }}
+
+  packages:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: "[shared] Set up the TypeScript toolchain"
+        uses: solidora/_workflows/actions/setup-ts@188c391f23dc27ae2731edc164bdaaadeb483449 # v0.2.0
+
+      - name: "[shared] Restore the build"
+        uses: solidora/_workflows/actions/restore-build@188c391f23dc27ae2731edc164bdaaadeb483449 # v0.2.0
 
       # The test suites import the build output by path, so they never see the
       # tarball npm would actually publish. Pack it and check it here instead.
@@ -76,43 +152,15 @@ jobs:
       - run: vp run @solidora/random-test-e2e#e2e
 
       # The built types on the README minimum TypeScript (5.2), with the shared action's locked compiler.
-      - name: "[solidora/_workflows] Check types on the TypeScript floor"
-        uses: solidora/_workflows/actions/typescript-floor@892e2a878894d970be1dabdc43ede2f291dbce41 # v0.1.0
+      - name: "[shared] Check types on the TypeScript floor"
+        uses: solidora/_workflows/actions/typescript-floor@188c391f23dc27ae2731edc164bdaaadeb483449 # v0.2.0
         with:
           projects: |
             packages/test-e2e/tsconfig.ts-5.2.json
             packages/test-e2e/tsconfig.ts-5.2.cjs.json
 
-      # Golden values shared by every language port. Bump the SHA to take a new version;
-      # `vp run fetch-specs` reads it from here for local runs.
-      - name: "[solidora/_shared-spec] Export the random golden values"
-        id: spec
-        uses: solidora/_shared-spec/random/export@d372a86a5b6e4dc9154b9f921d46cabad1d8d4c3
-      - env:
-          STREAMS: ${{ steps.spec.outputs.streams }}
-        run: mkdir -p packages/core/test/spec && cp "$STREAMS" packages/core/test/spec/
-
-      - run: vp test --coverage
-      - run: test -f coverage/lcov.info
-
-      - name: "[solidora/_workflows] Analyze code quality (fallow)"
-        uses: solidora/_workflows/actions/fallow-quality@892e2a878894d970be1dabdc43ede2f291dbce41 # v0.1.0
-        with:
-          run-mutation: true
-          badge-prefix: random-ts
-          gist-id: ${{ vars.SOLIDORA_SHARED_GIST_ID }}
-          gist-token: ${{ secrets.SOLIDORA_SHARED_GIST_TOKEN }}
-
-      # Coverage on success, test results even when tests fail; both on main pushes only.
-      - name: "[solidora/_workflows] Upload coverage to Codecov"
-        if: ${{ !cancelled() }}
-        uses: solidora/_workflows/actions/upload-codecov@892e2a878894d970be1dabdc43ede2f291dbce41 # v0.1.0
-        with:
-          job-status: ${{ job.status }}
-
-      - name: "[solidora/_workflows] Update the tests count badge"
-        uses: solidora/_workflows/actions/tests-count-badge@892e2a878894d970be1dabdc43ede2f291dbce41 # v0.1.0
-        with:
-          badge-prefix: random-ts
-          gist-id: ${{ vars.SOLIDORA_SHARED_GIST_ID }}
-          gist-token: ${{ secrets.SOLIDORA_SHARED_GIST_TOKEN }}
+  runtime-floor:
+    name: "[shared] Runtime floor"
+    # The built packages on the oldest Node, Bun and Deno their engines field supports.
+    needs: build
+    uses: solidora/_workflows/.github/workflows/ts-runtime-floor.yml@188c391f23dc27ae2731edc164bdaaadeb483449 # v0.2.0

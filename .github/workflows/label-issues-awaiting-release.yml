@@ -11,9 +11,9 @@ on:
 
 jobs:
   label:
-    name: "[solidora/_workflows] Label issues awaiting release"
+    name: "[shared] Label issues awaiting release"
     permissions:
       contents: read
       issues: write
       pull-requests: read
-    uses: solidora/_workflows/.github/workflows/label-issues-awaiting-release.yml@892e2a878894d970be1dabdc43ede2f291dbce41 # v0.1.0
+    uses: solidora/_workflows/.github/workflows/label-issues-awaiting-release.yml@188c391f23dc27ae2731edc164bdaaadeb483449 # v0.2.0
