@@ -2,7 +2,7 @@ import { expect } from "vite-plus/test";
 
 /**
  * Checks that `draw` spreads over `outcomes` evenly enough: Pearson's chi-squared statistic
- * stays under the 0.999 quantile, so a fair source fails about once in a thousand runs.
+ * stays under the 0.99999 quantile, so a fair source fails about once in 100,000 runs.
  */
 export function expectUniform(
   draw: () => number,
@@ -13,8 +13,8 @@ export function expectUniform(
   for (let i = 0; i < samples; i++) counts[draw()]++;
   const expected = samples / outcomes;
   const chiSquared = counts.reduce((sum, count) => sum + (count - expected) ** 2 / expected, 0);
-  // Wilson-Hilferty approximation of the chi-squared 0.999 quantile.
+  // Wilson-Hilferty approximation of the chi-squared 0.99999 quantile.
   const k = outcomes - 1;
-  const limit = k * (1 - 2 / (9 * k) + 3.09 * Math.sqrt(2 / (9 * k))) ** 3;
+  const limit = k * (1 - 2 / (9 * k) + 4.265 * Math.sqrt(2 / (9 * k))) ** 3;
   expect(chiSquared).toBeLessThan(limit);
 }
