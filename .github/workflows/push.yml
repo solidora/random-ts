@@ -25,17 +25,17 @@ jobs:
     name: "[solidora/_workflows] Check workflow conventions"
     # How the workflows name and pin what they take from the shared solidora repositories. Its own
     # job, so a temporary pin to an unmerged _workflows branch stays red here without hiding the rest.
-    uses: solidora/_workflows/.github/workflows/workflow-conventions.yml@48da8a88407fc7a78067fadd197b75fc3856ed24 # main, until v1.0.0 is tagged
+    uses: solidora/_workflows/.github/workflows/workflow-conventions.yml@28c742b97fa8d76e9e12b57519665652b4cae556 # main, until v1.0.0 is tagged
 
   lint-commits:
     name: "[solidora/_workflows] Lint commits"
-    uses: solidora/_workflows/.github/workflows/lint-commits.yml@48da8a88407fc7a78067fadd197b75fc3856ed24 # main, until v1.0.0 is tagged
+    uses: solidora/_workflows/.github/workflows/lint-commits.yml@28c742b97fa8d76e9e12b57519665652b4cae556 # main, until v1.0.0 is tagged
 
   runtime-floor:
     name: "[solidora/_workflows] Runtime floor"
     # The built packages on the oldest Node, Bun and Deno their engines field supports.
     needs: lint-commits
-    uses: solidora/_workflows/.github/workflows/ts-runtime-floor.yml@48da8a88407fc7a78067fadd197b75fc3856ed24 # main, until v1.0.0 is tagged
+    uses: solidora/_workflows/.github/workflows/ts-runtime-floor.yml@28c742b97fa8d76e9e12b57519665652b4cae556 # main, until v1.0.0 is tagged
 
   build-test:
     # Ensure project build, tests pass and forward coverage to codecov
@@ -52,13 +52,13 @@ jobs:
 
       # Deno: each package's `check` script also dry-runs its JSR publish.
       - name: "[solidora/_workflows] Set up the TypeScript toolchain"
-        uses: solidora/_workflows/actions/setup-ts@48da8a88407fc7a78067fadd197b75fc3856ed24 # main, until v1.0.0 is tagged
+        uses: solidora/_workflows/actions/setup-ts@28c742b97fa8d76e9e12b57519665652b4cae556 # main, until v1.0.0 is tagged
         with:
           deno: true
 
       # Package metadata nothing else checks: runtime floors, release registration, badges, keywords, peers.
       - name: "[solidora/_workflows] Check workspace conventions"
-        uses: solidora/_workflows/actions/workspace-conventions@48da8a88407fc7a78067fadd197b75fc3856ed24 # main, until v1.0.0 is tagged
+        uses: solidora/_workflows/actions/workspace-conventions@28c742b97fa8d76e9e12b57519665652b4cae556 # main, until v1.0.0 is tagged
 
       - run: vp run build
       - run: vp run check
@@ -72,7 +72,7 @@ jobs:
 
       # The built types on the README minimum TypeScript (5.2), with the shared action's locked compiler.
       - name: "[solidora/_workflows] Check types on the TypeScript floor"
-        uses: solidora/_workflows/actions/typescript-floor@48da8a88407fc7a78067fadd197b75fc3856ed24 # main, until v1.0.0 is tagged
+        uses: solidora/_workflows/actions/typescript-floor@28c742b97fa8d76e9e12b57519665652b4cae556 # main, until v1.0.0 is tagged
         with:
           projects: |
             packages/test-e2e/tsconfig.ts-5.2.json
@@ -91,7 +91,7 @@ jobs:
       - run: test -f coverage/lcov.info
 
       - name: "[solidora/_workflows] Analyze code quality (fallow)"
-        uses: solidora/_workflows/actions/fallow-quality@48da8a88407fc7a78067fadd197b75fc3856ed24 # main, until v1.0.0 is tagged
+        uses: solidora/_workflows/actions/fallow-quality@28c742b97fa8d76e9e12b57519665652b4cae556 # main, until v1.0.0 is tagged
         with:
           run-mutation: true
           badge-prefix: random-ts
@@ -101,12 +101,12 @@ jobs:
       # Coverage on success, test results even when tests fail; both on main pushes only.
       - name: "[solidora/_workflows] Upload coverage to Codecov"
         if: ${{ !cancelled() }}
-        uses: solidora/_workflows/actions/upload-codecov@48da8a88407fc7a78067fadd197b75fc3856ed24 # main, until v1.0.0 is tagged
+        uses: solidora/_workflows/actions/upload-codecov@28c742b97fa8d76e9e12b57519665652b4cae556 # main, until v1.0.0 is tagged
         with:
           job-status: ${{ job.status }}
 
       - name: "[solidora/_workflows] Update the tests count badge"
-        uses: solidora/_workflows/actions/tests-count-badge@48da8a88407fc7a78067fadd197b75fc3856ed24 # main, until v1.0.0 is tagged
+        uses: solidora/_workflows/actions/tests-count-badge@28c742b97fa8d76e9e12b57519665652b4cae556 # main, until v1.0.0 is tagged
         with:
           badge-prefix: random-ts
           gist-id: ${{ vars.SOLIDORA_SHARED_GIST_ID }}

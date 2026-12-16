@@ -1,10 +1,11 @@
 name: Pull request
 
-# What only a pull request can check. Everything else runs once per pushed commit in push.yml,
-# and GitHub shows those checks on the pull request too.
+# What only a pull request's code can check. Everything else runs once per pushed commit in
+# push.yml, and GitHub shows those checks on the pull request too. The title has its own
+# workflow, pull-request-edited.yml, so an edit never cancels or replaces these checks.
 on:
   pull_request:
-    types: [opened, edited, reopened, synchronize]
+    types: [opened, reopened, synchronize]
 
 concurrency:
   group: pull-request-${{ github.ref }}
@@ -16,7 +17,7 @@ permissions:
 jobs:
   pull-request:
     name: "[solidora/_workflows] Check the pull request"
-    uses: solidora/_workflows/.github/workflows/ts-pull-request.yml@48da8a88407fc7a78067fadd197b75fc3856ed24 # main, until v1.0.0 is tagged
+    uses: solidora/_workflows/.github/workflows/ts-pull-request.yml@28c742b97fa8d76e9e12b57519665652b4cae556 # main, until v1.0.0 is tagged
 
   check:
     # The pull requests whose branch starts no push run here (forks, release-please's branch) get
