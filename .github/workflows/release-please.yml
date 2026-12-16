@@ -1,5 +1,7 @@
 name: Release Please
 
+# npm trusted publishing checks this file's name: keep it, even though the release runs in the
+# shared ts-release workflow.
 on:
   push:
     branches:
@@ -19,129 +21,17 @@ concurrency:
   cancel-in-progress: false
 
 permissions:
-  contents: write
-  pull-requests: write
+  contents: read
 
 jobs:
   release:
-    name: Update release PR
-    runs-on: ubuntu-latest
-    outputs:
-      releases_created: ${{ steps.release.outputs.releases_created }}
-      paths_released: ${{ steps.release.outputs.paths_released }}
-    steps:
-      - id: release
-        uses: googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7 # v5
-        with:
-          config-file: release-please-config.json
-          manifest-file: .release-please-manifest.json
-          token: ${{ secrets.GITHUB_TOKEN }}
-
-  post-release-updates:
-    needs: release
-    if: needs.release.outputs.releases_created == 'true' || github.event_name == 'workflow_dispatch'
+    name: "[solidora/_workflows] Release"
     permissions:
       contents: write
-    runs-on: ubuntu-latest
-
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-
-      - name: "[solidora/_workflows] Set up the TypeScript toolchain"
-        uses: solidora/_workflows/actions/setup-ts@b3c233bc9ace3110f46ed989538235d993857ab6 # main, until v1.0.0 is tagged
-        with:
-          cache-save: false
-      - run: vp run build
-
-      # Push runs this on the merge commit, but release-please has bumped the versions since.
-      # This is the only run against the tree that actually gets published, and publish waits on it.
-      - name: Verify the packed packages
-        run: vp run verify-packages
-
-      # The lockfile records every workspace version, which release-please has just bumped.
-      # Left alone, the first plain install anyone runs rewrites it inside an unrelated commit.
-      - name: Refresh the lockfile
-        run: vp install --lockfile-only
-
-      - name: Commit lockfile
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add bun.lock
-          git diff --cached --quiet || git commit -m "chore: update lockfile [skip ci]"
-          git push
-
-  resolve-publish-targets:
-    needs: release
-    if: needs.release.outputs.releases_created == 'true' || github.event_name == 'workflow_dispatch'
-    runs-on: ubuntu-latest
-    outputs:
-      paths: ${{ steps.resolve.outputs.paths }}
-    steps:
-      - name: Resolve and validate package paths to publish
-        id: resolve
-        env:
-          PATHS: ${{ github.event_name == 'workflow_dispatch' && inputs.paths || needs.release.outputs.paths_released }}
-        run: |
-          echo "Resolved paths: $PATHS"
-          if ! COUNT=$(jq 'length' <<<"$PATHS" 2>&1); then
-            echo "::error::paths input is not valid JSON: $PATHS"
-            exit 1
-          fi
-          if [ "$COUNT" -eq 0 ]; then
-            echo "::error::release-please reported releases_created=true but paths_released came back empty. Re-run this workflow via workflow_dispatch with the released paths, e.g. [\"packages/core\"]."
-            exit 1
-          fi
-          echo "paths=$PATHS" >> "$GITHUB_OUTPUT"
-
-  # Every package must pass the npm and JSR publish dry runs before any of them is published.
-  publish-dry-run:
-    name: "[solidora/_workflows] Publish (dry run)"
-    needs: resolve-publish-targets
-    permissions:
-      contents: read
-    uses: solidora/_workflows/.github/workflows/ts-publish.yml@b3c233bc9ace3110f46ed989538235d993857ab6 # main, until v1.0.0 is tagged
-    with:
-      paths: ${{ needs.resolve-publish-targets.outputs.paths }}
-      dry-run: true
-
-  publish:
-    name: "[solidora/_workflows] Publish"
-    needs: [release, post-release-updates, resolve-publish-targets, publish-dry-run]
-    permissions:
-      contents: read
-      id-token: write
-    uses: solidora/_workflows/.github/workflows/ts-publish.yml@b3c233bc9ace3110f46ed989538235d993857ab6 # main, until v1.0.0 is tagged
-    with:
-      paths: ${{ needs.resolve-publish-targets.outputs.paths }}
-
-  attach-release-artifacts:
-    name: "[solidora/_workflows] Attach release artifacts"
-    needs: [resolve-publish-targets, publish]
-    if: ${{ !cancelled() && needs.publish.result == 'success' }}
-    permissions:
-      contents: write
-    uses: solidora/_workflows/.github/workflows/ts-attach-release-artifacts.yml@b3c233bc9ace3110f46ed989538235d993857ab6 # main, until v1.0.0 is tagged
-    with:
-      paths: ${{ needs.resolve-publish-targets.outputs.paths }}
-
-  notify-website:
-    name: "[solidora/_workflows] Notify the website"
-    needs: attach-release-artifacts
-    if: github.ref_name == 'main'
-    uses: solidora/_workflows/.github/workflows/notify-website.yml@b3c233bc9ace3110f46ed989538235d993857ab6 # main, until v1.0.0 is tagged
-    with:
-      tags: ${{ needs.attach-release-artifacts.outputs.tags }}
-    secrets:
-      token: ${{ secrets.WEBSITE_DISPATCH_TOKEN }}
-
-  close-released-issues:
-    name: "[solidora/_workflows] Close released issues"
-    needs: [resolve-publish-targets, publish]
-    if: ${{ !cancelled() && needs.publish.result == 'success' }}
-    permissions:
-      contents: read
+      pull-requests: write
       issues: write
-    uses: solidora/_workflows/.github/workflows/close-released-issues.yml@b3c233bc9ace3110f46ed989538235d993857ab6 # main, until v1.0.0 is tagged
+      id-token: write
+    uses: solidora/_workflows/.github/workflows/ts-release.yml@fc5b197ac16802208bc16f193ab923c8ff12a802 # main, until v1.0.0 is tagged
     with:
-      paths: ${{ needs.resolve-publish-targets.outputs.paths }}
+      paths: ${{ inputs.paths }}
+    secrets: inherit
