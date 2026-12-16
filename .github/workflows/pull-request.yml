@@ -1,0 +1,31 @@
+name: Pull request
+
+# What only a pull request can check. Everything else runs once per pushed commit in push.yml,
+# and GitHub shows those checks on the pull request too.
+on:
+  pull_request:
+    types: [opened, edited, reopened, synchronize]
+
+concurrency:
+  group: pull-request-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  pull-request:
+    name: "[solidora/_workflows] Check the pull request"
+    uses: solidora/_workflows/.github/workflows/ts-pull-request.yml@48da8a88407fc7a78067fadd197b75fc3856ed24 # main, until v1.0.0 is tagged
+
+  check:
+    # The pull requests whose branch starts no push run here (forks, release-please's branch) get
+    # push.yml from here instead. !cancelled(): a failed pull request lint must not skip the build.
+    needs: pull-request
+    if: ${{ !cancelled() && needs.pull-request.outputs.needs-check == 'true' }}
+    permissions:
+      contents: read
+      pull-requests: read
+      id-token: write
+    uses: ./.github/workflows/push.yml
+    secrets: inherit

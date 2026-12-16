@@ -1,94 +1,25 @@
 name: Check
 
+# TEMPORARY: the READMEs already published on npm and JSR link their status badge to this file.
+# It mirrors the result of Push on main so those badges stay truthful. Delete it once every
+# package has been released with a README whose badge points to push.yml.
 on:
-  pull_request:
-    types: [opened, edited, reopened, synchronize]
-  push:
-    branches: "**"
+  workflow_run:
+    workflows: [Push]
+    types: [completed]
+    branches: [main]
 
-# A newer push/PR update makes the previous, still-running Check obsolete -
-# cancel it rather than let it finish for nothing. github.ref is already
-# unique per PR (refs/pull/N/merge) and per branch, so different PRs/branches
-# never share a group and always run independently.
-concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
-
-permissions:
-  contents: read
+permissions: {}
 
 jobs:
-  lint-commits:
-    uses: solidora/_workflows/.github/workflows/lint-commits.yml@076b8c11c15e97d8505793c15126cce376ab8e31 # main, until v1.0.0 is tagged
-
-  dependency-review:
-    # Fails a pull request that adds a dependency with a known advisory.
-    needs: lint-commits
-    # Nothing about a PR title edit can change a dependency.
-    if: github.event_name == 'pull_request' && github.event.action != 'edited'
-    permissions:
-      contents: read
-    uses: solidora/_workflows/.github/workflows/ts-dependency-review.yml@076b8c11c15e97d8505793c15126cce376ab8e31 # main, until v1.0.0 is tagged
-
-  build-test:
-    # Ensure project build, tests pass and forward coverage to codecov
-    needs: lint-commits
-    # A pure PR title edit doesn't change any code - no need to rebuild/retest
-    if: github.event_name != 'pull_request' || github.event.action != 'edited'
+  mirror:
+    # A cancelled run was superseded by a newer push, whose own result follows.
+    if: github.event.workflow_run.conclusion != 'cancelled'
     runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      pull-requests: read
-      # Codecov authenticates the upload through GitHub OIDC, so no CODECOV_TOKEN secret is needed.
-      id-token: write
-    env:
-      # A push to a branch with an open PR also runs as pull_request - mutate once, not twice.
-      RUN_MUTATION: ${{ github.event_name == 'pull_request' || github.ref == 'refs/heads/main' }}
-
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-
-      - uses: voidzero-dev/setup-vp@cab1ab9eaff52d4857875f4f2c016e36af8f2c76 # v1.22.0
-        with:
-          node-version-file: ".node-version"
-          cache-toolchain: true
-          cache: true
-          cache-save: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
-
-      # Each package's `check` script also dry-runs its JSR publish.
-      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed # v2.0.5
-        with:
-          deno-version: v2.x
-
-      - run: vp install --frozen-lockfile
-      - run: vp run build
-      - run: vp run check
-
-      # The test suites import the build output by path, so they never see the
-      # tarball npm would actually publish. Pack it and check it here instead.
-      - run: vp run verify-packages
-
-      # Golden values shared by every language port. Bump the SHA to take a new version;
-      # `vp run fetch-specs` reads it from here for local runs.
-      - id: spec
-        uses: solidora/_shared-spec/random/export@d372a86a5b6e4dc9154b9f921d46cabad1d8d4c3
-      - env:
-          STREAMS: ${{ steps.spec.outputs.streams }}
-        run: mkdir -p packages/core/test/spec && cp "$STREAMS" packages/core/test/spec/
-
-      - run: vp test --coverage
-      - run: test -f coverage/lcov.info
-
-      - uses: solidora/_workflows/actions/fallow-quality@ef0e8874ad66e4cd351c062e26a74a0160e0c74a # main, until v1.0.0 is tagged
-        with:
-          run-mutation: ${{ env.RUN_MUTATION }}
-          badge-prefix: random-ts
-          gist-id: ${{ vars.SOLIDORA_SHARED_GIST_ID }}
-          gist-token: ${{ secrets.SOLIDORA_SHARED_GIST_TOKEN }}
-
-      # Coverage on success, test results even when tests fail; both on main pushes only.
-      - name: Upload to Codecov
-        if: ${{ !cancelled() }}
-        uses: solidora/_workflows/actions/upload-codecov@076b8c11c15e97d8505793c15126cce376ab8e31 # main, until v1.0.0 is tagged
-        with:
-          job-status: ${{ job.status }}
+      - name: Mirror the result of Push on main
+        env:
+          CONCLUSION: ${{ github.event.workflow_run.conclusion }}
+        run: |
+          echo "Push on main concluded: $CONCLUSION"
+          test "$CONCLUSION" = success

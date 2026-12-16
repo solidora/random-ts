@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 // Verifies what would actually be published, rather than what is sitting in
-// packages/<name>/dist. `vp test` and packages/test-e2e both import the build
-// output by path, so neither would notice a package.json whose `files` or
-// `exports` no longer describe the tree npm packs - a stale `exports` target,
+// packages/<name>/dist. `vp test` imports the build output by path and
+// packages/test-e2e loads it through workspace links, not a packed tarball, so
+// neither would notice a package.json whose `files` or `exports` no longer
+// describe the tree npm packs - a stale `exports` target,
 // a renamed chunk, or source and test files riding along into the tarball.
 //
 // For every publishable package this:
