@@ -10,4 +10,4 @@ on:
 jobs:
   keepalive:
     name: "[solidora/_workflows] Keep caches alive"
-    uses: solidora/_workflows/.github/workflows/cache-keepalive.yml@fc5b197ac16802208bc16f193ab923c8ff12a802 # main, until v1.0.0 is tagged
+    uses: solidora/_workflows/.github/workflows/cache-keepalive.yml@48da8a88407fc7a78067fadd197b75fc3856ed24 # main, until v1.0.0 is tagged
