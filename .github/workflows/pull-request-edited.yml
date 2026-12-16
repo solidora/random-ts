@@ -16,4 +16,4 @@ permissions:
 jobs:
   pull-request-edited:
     name: "[solidora/_workflows] Check the pull request title"
-    uses: solidora/_workflows/.github/workflows/pull-request-edited.yml@28c742b97fa8d76e9e12b57519665652b4cae556 # main, until v1.0.0 is tagged
+    uses: solidora/_workflows/.github/workflows/pull-request-edited.yml@892e2a878894d970be1dabdc43ede2f291dbce41 # v0.1.0

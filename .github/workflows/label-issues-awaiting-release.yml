@@ -16,4 +16,4 @@ jobs:
       contents: read
       issues: write
       pull-requests: read
-    uses: solidora/_workflows/.github/workflows/label-issues-awaiting-release.yml@28c742b97fa8d76e9e12b57519665652b4cae556 # main, until v1.0.0 is tagged
+    uses: solidora/_workflows/.github/workflows/label-issues-awaiting-release.yml@892e2a878894d970be1dabdc43ede2f291dbce41 # v0.1.0
