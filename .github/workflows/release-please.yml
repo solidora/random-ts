@@ -31,7 +31,7 @@ jobs:
       pull-requests: write
       issues: write
       id-token: write
-    uses: solidora/_workflows/.github/workflows/ts-release.yml@ab038d76014890560dfb94a84c400c601baa878a # v0.3.0
+    uses: solidora/_workflows/.github/workflows/ts-release.yml@cc381032de1d682b221a72ea8d618b5fddeed1b5 # v0.3.1
     with:
       paths: ${{ inputs.paths }}
     secrets: inherit
