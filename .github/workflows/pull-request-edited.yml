@@ -1,0 +1,19 @@
+name: Pull request edited
+
+# The title is the future squash commit message. Apart from pull-request.yml, so editing a pull
+# request never cancels or replaces its code checks.
+on:
+  pull_request:
+    types: [opened, reopened, edited]
+
+concurrency:
+  group: pull-request-edited-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  pull-request-edited:
+    name: "[solidora/_workflows] Check the pull request title"
+    uses: solidora/_workflows/.github/workflows/pull-request-edited.yml@28c742b97fa8d76e9e12b57519665652b4cae556 # main, until v1.0.0 is tagged
