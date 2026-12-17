@@ -1,20 +1,22 @@
 # @solidora/random
 
+## Solid randomness. Own values. Better tests.
+
+<p align="center">
+  <a href="https://solidora.github.io">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="https://solidora.github.io/solidora-mark-dark.svg">
+      <img alt="Solidora" src="https://solidora.github.io/solidora-mark-light.svg" height="128">
+    </picture>
+  </a>
+</p>
+
 Injectable randomness for TypeScript and JavaScript: draw numbers, pick, shuffle and roll for events through an `IRandomProvider`.  
 Swap in fixed, sequential or seeded providers when you need the same deterministic values.
 
-**`@solidora/random` is still in a PRE-MAJOR version and subject to BREAKING CHANGES; use it with caution!**
+**`@solidora/random` is still in a PRE-MAJOR version and subject to BREAKING CHANGES!**
 
 See [packages/core](./packages/core) for the API and details.
-
-## Development
-
-Needs [Vite+](https://viteplus.dev/) (`vp`) and [Deno](https://deno.com/) on the PATH, then:
-
-```bash
-vp install
-vp run ready   # build, check, verify-packages, test with 100% coverage
-```
 
 ## License
 
