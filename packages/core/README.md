@@ -48,7 +48,7 @@ const loot = new LootTable(createRandomProvider().create());
 ```ts
 import { createRandomProvider } from "@solidora/random/deterministic";
 
-const loot = new LootTable(createRandomProvider().asFixed().withPickedIndex(2).create());
+const loot = new LootTable(createRandomProvider().asArranged().withFixedPickedIndex(2).create());
 expect(loot.drop()).toBe("epic");
 ```
 
@@ -177,7 +177,7 @@ class Board {
 }
 
 // In a test, with createRandomProvider from "@solidora/random/deterministic":
-const board = new Board(createRandomProvider().asFixed().withGeneratedValue(4).create());
+const board = new Board(createRandomProvider().asArranged().withFixedGeneratedValue(4).create());
 expect(board.move(10)).toBe(14);
 ```
 
@@ -186,30 +186,36 @@ expect(board.move(10)).toBe(14);
 `@solidora/random/deterministic` builds providers that always give the same values. That includes pseudo-random seeded provider.  
 It can suit production code that must be reproducible, such as games, simulations or procedural content.
 
-### Fixed and sequential
+### Arranged
 
-`asFixed()` and `asSequential()` build test doubles that return the values you declare, one builder method per role:
+`asArranged()` builds test doubles that return the values you declare. Each role has a fixed method and a sequence method:
 
-| declares                    | fixed builder                     | sequential builder                           |
-| --------------------------- | --------------------------------- | -------------------------------------------- |
-| `generate()`                | `withGeneratedValue(42)`          | `withGeneratedValues([1, 6, 6])`             |
-| `generateMany()`            | `withManyGeneratedValues([1, 6])` | `withManyGeneratedValueLists([[1, 6], [3]])` |
-| `pick()`                    | `withPickedIndex(1)`              | `withPickedIndexes([2, 0])`                  |
-| `pickMany()`                | `withManyPickedIndexes([2, 0])`   | `withManyPickedIndexLists([[2, 0], [1]])`    |
-| `happens()`                 | `withHappensBeing(true)`          | `withHappensBeing([true, false])`            |
-| `shuffle()`, `toShuffled()` | `withShuffleOrder([2, 0, 1])`     | `withShuffleOrders([[2, 0, 1], [0, 1, 2]])`  |
+| declares                    | fixed                                  | sequence                                         |
+| --------------------------- | -------------------------------------- | ------------------------------------------------ |
+| `generate()`                | `withFixedGeneratedValue(42)`          | `withGeneratedValueSequence([1, 6, 6])`          |
+| `generateMany()`            | `withFixedManyGeneratedValues([1, 6])` | `withManyGeneratedValuesSequence([[1, 6], [3]])` |
+| `pick()`                    | `withFixedPickedIndex(1)`              | `withPickedIndexSequence([2, 0])`                |
+| `pickMany()`                | `withFixedManyPickedIndexes([2, 0])`   | `withManyPickedIndexesSequence([[2, 0], [1]])`   |
+| `happens()`                 | `withFixedHappensOutcome(true)`        | `withHappensOutcomeSequence([true, false])`      |
+| `shuffle()`, `toShuffled()` | `withFixedShuffleOrder([2, 0, 1])`     | `withShuffleOrderSequence([[2, 0, 1], [0, 1]])`  |
 
-A fixed provider returns its value on every call. A sequential one returns its values in order, then repeats the last one. The `Many` methods take one list per call.
+A fixed role returns its value on every call. A sequence returns its values in order, one per call, and the `Many` sequences take one list per call. The `whenExhausted` option says what comes after the last value:
 
-`create()` returns exactly the roles you declared: `withGeneratedValue()` alone gives an `IRandomNumberGenerator`, all six give an `IRandomProvider`. An undeclared method does not exist on the result, so calling it fails to compile.
+- `"throw"` (default): the next call throws a `RangeError`, so a test notices a call it did not plan for.
+- `"cycle"`: starts again from the first value.
+- `"repeatLast"`: returns the last value forever. A fixed role is a one-value sequence that repeats.
+
+Fixed and sequence roles mix on one provider. Declaring a role twice keeps the last declaration.
+
+`create()` returns exactly the roles you declared: `withFixedGeneratedValue()` alone gives an `IRandomNumberGenerator`, all six give an `IRandomProvider`. An undeclared method does not exist on the result, so calling it fails to compile.
 
 ```ts
 import { createRandomProvider } from "@solidora/random/deterministic";
 
 const random = createRandomProvider()
-  .asSequential()
-  .withGeneratedValues([1, 6])
-  .withShuffleOrders([[2, 0, 1]])
+  .asArranged()
+  .withGeneratedValueSequence([1, 6], { whenExhausted: "repeatLast" })
+  .withFixedShuffleOrder([2, 0, 1])
   .create();
 
 random.generate({ atLeast: 1, atMost: 6, as: "whole" }); // 1
@@ -218,7 +224,7 @@ random.generate({ atLeast: 1, atMost: 6, as: "whole" }); // 6, the last value re
 random.toShuffled({ from: ["a", "b", "c"] }); // ["c", "a", "b"]: the items at indexes 2, 0, 1
 ```
 
-A declared value must be one the system provider could return for the same call, otherwise the call throws a `RangeError`. A fixed value of 42 passes `generate({ atLeast: 1, atMost: 42, as: "whole" })` but throws on `atMost: 41`, on `below: 42`, or as a whole draw when the value is 2.5. A picked index must exist in `from` and have chances above 0. `withHappensBeing(true)` throws when the chances are 0, and `false` when the event is certain. A shuffle order must hold as many indexes as `from` has items. A `Many` list must hold `count` values, all different when `distinct` is `true`.
+A declared value must be one the system provider could return for the same call, otherwise the call throws a `RangeError`. A fixed value of 42 passes `generate({ atLeast: 1, atMost: 42, as: "whole" })` but throws on `atMost: 41`, on `below: 42`, or as a whole draw when the value is 2.5. A picked index must exist in `from` and have chances above 0. A `happens()` outcome of `true` throws when the chances are 0, and `false` when the event is certain. A shuffle order must hold as many indexes as `from` has items. A `Many` list must hold `count` values, all different when `distinct` is `true`.
 
 ### Seeded
 
@@ -247,7 +253,7 @@ random.algorithm.name; // "sfc32"
 
 ### Call order
 
-Builder methods come after `asFixed()`, `asSequential()` or `asSeeded()`, in any order. `withSeed()` and `withAlgorithm()` only exist after `asSeeded()`.
+Builder methods come after `asArranged()` or `asSeeded()`, in any order. `withSeed()` and `withAlgorithm()` only exist after `asSeeded()`.
 
 ## Example: retry with exponential backoff and jitter
 
@@ -277,7 +283,7 @@ export async function retry<T>(
 }
 ```
 
-In a test, `createRandomProvider().asSequential().withGeneratedValues([50, 100, 200]).create()` from `@solidora/random/deterministic` declares the three delays, and throws if one of them falls outside its cap.
+In a test, `createRandomProvider().asArranged().withGeneratedValueSequence([50, 100, 200]).create()` from `@solidora/random/deterministic` declares the three delays, and throws if one of them falls outside its cap or a fourth delay is needed.
 
 ## Compatibility
 

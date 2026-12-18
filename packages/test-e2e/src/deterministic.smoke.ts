@@ -35,15 +35,15 @@ step("seeded replays", () => {
   checkSame(run(), run(), "same seed, same calls");
 });
 
-step("fixed", () => {
+step("arranged, fixed roles", () => {
   const provider = createRandomProvider()
-    .asFixed()
-    .withGeneratedValue(4)
-    .withManyGeneratedValues([2, 5])
-    .withPickedIndex(1)
-    .withManyPickedIndexes([2, 0])
-    .withHappensBeing(true)
-    .withShuffleOrder([2, 0, 1])
+    .asArranged()
+    .withFixedGeneratedValue(4)
+    .withFixedManyGeneratedValues([2, 5])
+    .withFixedPickedIndex(1)
+    .withFixedManyPickedIndexes([2, 0])
+    .withFixedHappensOutcome(true)
+    .withFixedShuffleOrder([2, 0, 1])
     .create();
   checkSame([provider.generate(d6)], [4], "generate");
   checkSame(provider.generateMany({ ...d6, count: 2 }), [2, 5], "generateMany");
@@ -53,7 +53,15 @@ step("fixed", () => {
   checkSame(provider.toShuffled({ from: ["a", "b", "c"] }), ["c", "a", "b"], "toShuffled");
 });
 
-step("sequential", () => {
-  const provider = createRandomProvider().asSequential().withGeneratedValues([1, 6]).create();
-  checkSame(draws(provider).slice(0, 3), [1, 6, 6], "values in order, then the last again");
+step("arranged, sequenced roles", () => {
+  const repeating = createRandomProvider()
+    .asArranged()
+    .withGeneratedValueSequence([1, 6], { whenExhausted: "repeatLast" })
+    .create();
+  checkSame(draws(repeating).slice(0, 3), [1, 6, 6], "values in order, then the last again");
+  const cycling = createRandomProvider()
+    .asArranged()
+    .withGeneratedValueSequence([1, 6], { whenExhausted: "cycle" })
+    .create();
+  checkSame(draws(cycling).slice(0, 3), [1, 6, 1], "values in order, then from the first again");
 });

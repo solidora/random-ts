@@ -1,5 +1,4 @@
 import { prepareRange } from "./range.ts";
-import { replay } from "./sources.ts";
 import type {
   IRandomEventDecider,
   IRandomManyNumberGenerator,
@@ -32,9 +31,8 @@ function assertDeclaredList(
   }
 }
 
-/** Returns `values` in order, then the last one forever. */
-export function deterministicGenerator(values: readonly number[]): IRandomNumberGenerator {
-  const next = replay(values);
+/** Returns the numbers from `next`. */
+export function deterministicGenerator(next: () => number): IRandomNumberGenerator {
   return {
     generate(range: RandomRange): number {
       const prepared = prepareRange(range);
@@ -47,11 +45,10 @@ export function deterministicGenerator(values: readonly number[]): IRandomNumber
   };
 }
 
-/** Returns the `lists` of numbers in order, then the last one forever. */
+/** Returns the lists of numbers from `next`. */
 export function deterministicManyGenerator(
-  lists: readonly (readonly number[])[],
+  next: () => readonly number[],
 ): IRandomManyNumberGenerator {
-  const next = replay(lists);
   return {
     generateMany(range: RandomManyRange): number[] {
       const request = readMany(range);
@@ -68,9 +65,8 @@ export function deterministicManyGenerator(
   };
 }
 
-/** Picks the values at `indexes`, in order, then at the last index forever. */
-export function deterministicPicker(indexes: readonly number[]): IRandomPicker {
-  const next = replay(indexes);
+/** Picks the values at the indexes from `next`. */
+export function deterministicPicker(next: () => number): IRandomPicker {
   return {
     pick<T>(options: { from: readonly (T | IWeightedChoice<T>)[] }): T {
       const { values, chances } = readChoices(options.from);
@@ -86,9 +82,8 @@ export function deterministicPicker(indexes: readonly number[]): IRandomPicker {
   } as IRandomPicker;
 }
 
-/** Picks the values at each list of `lists`, in order, then at the last list forever. */
-export function deterministicManyPicker(lists: readonly (readonly number[])[]): IRandomManyPicker {
-  const next = replay(lists);
+/** Picks the values at each list of indexes from `next`. */
+export function deterministicManyPicker(next: () => readonly number[]): IRandomManyPicker {
   return {
     pickMany<T>(options: {
       from: readonly (T | IWeightedChoice<T>)[];
@@ -116,12 +111,8 @@ export function deterministicManyPicker(lists: readonly (readonly number[])[]): 
   } as IRandomManyPicker;
 }
 
-/**
- * Shuffles into the `orders`, in order, then into the last one forever. `shuffle` and
- * `toShuffled` consume the same orders.
- */
-export function deterministicShuffler(orders: readonly (readonly number[])[]): IRandomShuffler {
-  const next = replay(orders);
+/** Shuffles into the orders from `next`: `shuffle` and `toShuffled` consume the same orders. */
+export function deterministicShuffler(next: () => readonly number[]): IRandomShuffler {
   const toShuffled = <T>(options: { from: readonly T[] }): T[] => {
     const { from } = options;
     assertArray(from);
@@ -139,9 +130,8 @@ export function deterministicShuffler(orders: readonly (readonly number[])[]): I
   };
 }
 
-/** Answers with the `outcomes`, in order, then with the last one forever. */
-export function deterministicEventDecider(outcomes: readonly boolean[]): IRandomEventDecider {
-  const next = replay(outcomes);
+/** Answers with the outcomes from `next`. */
+export function deterministicEventDecider(next: () => boolean): IRandomEventDecider {
   return {
     happens(likelihood: Likelihood): boolean {
       const { impossible, certain } = readLikelihood(likelihood);

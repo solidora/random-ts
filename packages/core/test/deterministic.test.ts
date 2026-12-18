@@ -2,12 +2,11 @@ import { describe, expect, test } from "vite-plus/test";
 import { createRandomProvider } from "../src/deterministic.ts";
 
 const d6 = { atLeast: 1, atMost: 6, as: "whole" } as const;
-const fixed = () => createRandomProvider().asFixed();
-const sequential = () => createRandomProvider().asSequential();
+const arranged = () => createRandomProvider().asArranged();
 
-describe("Fixed provider", () => {
-  describe("withGeneratedValue", () => {
-    const generator = () => fixed().withGeneratedValue(42).create();
+describe("Arranged provider, fixed roles", () => {
+  describe("withFixedGeneratedValue", () => {
+    const generator = () => arranged().withFixedGeneratedValue(42).create();
 
     test("returns the value on every call whose range holds it", () => {
       const provider = generator();
@@ -24,7 +23,7 @@ describe("Fixed provider", () => {
     });
 
     test("throws when a whole draw meets a fractional value", () => {
-      const provider = fixed().withGeneratedValue(2.5).create();
+      const provider = arranged().withFixedGeneratedValue(2.5).create();
       expect(provider.generate({ atLeast: 0, atMost: 5, as: "fractional" })).toBe(2.5);
       expect(() => provider.generate({ atLeast: 0, atMost: 5, as: "whole" })).toThrow(RangeError);
     });
@@ -36,16 +35,16 @@ describe("Fixed provider", () => {
     });
   });
 
-  describe("withManyGeneratedValues", () => {
+  describe("withFixedManyGeneratedValues", () => {
     test("returns the list on every call whose count and range hold it", () => {
-      const provider = fixed().withManyGeneratedValues([3, 1, 6]).create();
+      const provider = arranged().withFixedManyGeneratedValues([3, 1, 6]).create();
       const range = { count: 3, atLeast: 1, atMost: 6, as: "whole", distinct: true } as const;
       expect(provider.generateMany(range)).toEqual([3, 1, 6]);
       expect(provider.generateMany(range)).toEqual([3, 1, 6]);
     });
 
     test("returns a copy the caller can change", () => {
-      const provider = fixed().withManyGeneratedValues([3]).create();
+      const provider = arranged().withFixedManyGeneratedValues([3]).create();
       provider.generateMany({ count: 1, ...d6 }).push(4);
       expect(provider.generateMany({ count: 1, ...d6 })).toEqual([3]);
     });
@@ -56,22 +55,22 @@ describe("Fixed provider", () => {
       [[3, 1, 3], { count: 3, ...d6, distinct: true }],
       [[0, -0], { count: 2, atLeast: -1, atMost: 1, as: "fractional", distinct: true }],
     ] as const)("throws when %o cannot answer %o", (values, range) => {
-      expect(() => fixed().withManyGeneratedValues(values).create().generateMany(range)).toThrow(
-        RangeError,
-      );
+      expect(() =>
+        arranged().withFixedManyGeneratedValues(values).create().generateMany(range),
+      ).toThrow(RangeError);
     });
 
     test("allows repeats without distinct", () => {
       expect(
-        fixed()
-          .withManyGeneratedValues([3, 3])
+        arranged()
+          .withFixedManyGeneratedValues([3, 3])
           .create()
           .generateMany({ count: 2, ...d6 }),
       ).toEqual([3, 3]);
     });
 
     test("still validates count and the range", () => {
-      const provider = fixed().withManyGeneratedValues([3]).create();
+      const provider = arranged().withFixedManyGeneratedValues([3]).create();
       expect(() => provider.generateMany({ ...d6 } as never)).toThrow(TypeError);
       expect(() => provider.generateMany({ count: 1, atLeast: 6, atMost: 1, as: "whole" })).toThrow(
         RangeError,
@@ -79,9 +78,9 @@ describe("Fixed provider", () => {
     });
   });
 
-  describe("withPickedIndex", () => {
+  describe("withFixedPickedIndex", () => {
     test("picks the value at the index", () => {
-      const provider = fixed().withPickedIndex(1).create();
+      const provider = arranged().withFixedPickedIndex(1).create();
       expect(provider.pick({ from: ["a", "b", "c"] })).toBe("b");
       expect(
         provider.pick({
@@ -95,8 +94,8 @@ describe("Fixed provider", () => {
 
     test("throws when the index is past the values", () => {
       expect(() =>
-        fixed()
-          .withPickedIndex(3)
+        arranged()
+          .withFixedPickedIndex(3)
           .create()
           .pick({ from: ["a", "b", "c"] }),
       ).toThrow(RangeError);
@@ -107,17 +106,19 @@ describe("Fixed provider", () => {
         { value: "x", chances: 1 },
         { value: "y", chances: 0 },
       ];
-      expect(() => fixed().withPickedIndex(1).create().pick({ from })).toThrow(RangeError);
+      expect(() => arranged().withFixedPickedIndex(1).create().pick({ from })).toThrow(RangeError);
     });
 
     test("still validates from", () => {
-      expect(() => fixed().withPickedIndex(0).create().pick({ from: [] })).toThrow(RangeError);
+      expect(() => arranged().withFixedPickedIndex(0).create().pick({ from: [] })).toThrow(
+        RangeError,
+      );
     });
   });
 
-  describe("withManyPickedIndexes", () => {
+  describe("withFixedManyPickedIndexes", () => {
     test("picks the values at the indexes", () => {
-      const provider = fixed().withManyPickedIndexes([2, 0]).create();
+      const provider = arranged().withFixedManyPickedIndexes([2, 0]).create();
       expect(provider.pickMany({ from: ["a", "b", "c"], count: 2, distinct: true })).toEqual([
         "c",
         "a",
@@ -125,9 +126,9 @@ describe("Fixed provider", () => {
     });
 
     test("returns nothing from an empty list for a count of 0", () => {
-      expect(fixed().withManyPickedIndexes([]).create().pickMany({ from: [], count: 0 })).toEqual(
-        [],
-      );
+      expect(
+        arranged().withFixedManyPickedIndexes([]).create().pickMany({ from: [], count: 0 }),
+      ).toEqual([]);
     });
 
     test.each([
@@ -147,8 +148,8 @@ describe("Fixed provider", () => {
       [[0], { from: [], count: 1 }],
     ] as const)("throws when %o cannot answer %o", (indexes, options) => {
       expect(() =>
-        fixed()
-          .withManyPickedIndexes(indexes)
+        arranged()
+          .withFixedManyPickedIndexes(indexes)
           .create()
           .pickMany(options as { from: readonly unknown[]; count: number }),
       ).toThrow(RangeError);
@@ -156,20 +157,22 @@ describe("Fixed provider", () => {
 
     test("allows repeats without distinct", () => {
       expect(
-        fixed()
-          .withManyPickedIndexes([1, 1])
+        arranged()
+          .withFixedManyPickedIndexes([1, 1])
           .create()
           .pickMany({ from: ["a", "b"], count: 2 }),
       ).toEqual(["b", "b"]);
     });
   });
 
-  describe("withHappensBeing", () => {
+  describe("withFixedHappensOutcome", () => {
     test("returns the outcome when the likelihood allows it", () => {
-      expect(fixed().withHappensBeing(true).create().happens({ chances: 1, outOf: 100 })).toBe(
-        true,
-      );
-      expect(fixed().withHappensBeing(false).create().happens({ probability: 0.99 })).toBe(false);
+      expect(
+        arranged().withFixedHappensOutcome(true).create().happens({ chances: 1, outOf: 100 }),
+      ).toBe(true);
+      expect(
+        arranged().withFixedHappensOutcome(false).create().happens({ probability: 0.99 }),
+      ).toBe(false);
     });
 
     test.each([
@@ -178,20 +181,20 @@ describe("Fixed provider", () => {
       [false, { chances: 10, outOf: 10 }],
       [false, { probability: 1 }],
     ] as const)("throws when %s cannot come out of %o", (outcome, likelihood) => {
-      expect(() => fixed().withHappensBeing(outcome).create().happens(likelihood)).toThrow(
-        RangeError,
-      );
+      expect(() =>
+        arranged().withFixedHappensOutcome(outcome).create().happens(likelihood),
+      ).toThrow(RangeError);
     });
 
     test("still validates the likelihood", () => {
-      expect(() => fixed().withHappensBeing(true).create().happens({ probability: 2 })).toThrow(
-        RangeError,
-      );
+      expect(() =>
+        arranged().withFixedHappensOutcome(true).create().happens({ probability: 2 }),
+      ).toThrow(RangeError);
     });
   });
 
-  describe("withShuffleOrder", () => {
-    const shuffler = () => fixed().withShuffleOrder([2, 0, 1]).create();
+  describe("withFixedShuffleOrder", () => {
+    const shuffler = () => arranged().withFixedShuffleOrder([2, 0, 1]).create();
 
     test("toShuffled returns a copy in the order of the source indexes", () => {
       const from = ["a", "b", "c"];
@@ -218,16 +221,16 @@ describe("Fixed provider", () => {
   });
 
   test("has exactly the declared roles", () => {
-    const provider = fixed().withGeneratedValue(1).withHappensBeing(true).create();
+    const provider = arranged().withFixedGeneratedValue(1).withFixedHappensOutcome(true).create();
     expect(Object.keys(provider).sort()).toEqual(["generate", "happens"]);
   });
 
   test("with every role, works as a full IRandomProvider", () => {
-    const provider = fixed()
-      .withGeneratedValue(3)
-      .withPickedIndex(0)
-      .withHappensBeing(false)
-      .withShuffleOrder([1, 0])
+    const provider = arranged()
+      .withFixedGeneratedValue(3)
+      .withFixedPickedIndex(0)
+      .withFixedHappensOutcome(false)
+      .withFixedShuffleOrder([1, 0])
       .create();
     expect(provider.generate(d6)).toBe(3);
     expect(provider.pick({ from: ["a"] })).toBe("a");
@@ -236,64 +239,78 @@ describe("Fixed provider", () => {
   });
 
   test("the last call for a role wins", () => {
-    expect(fixed().withGeneratedValue(1).withGeneratedValue(2).create().generate(d6)).toBe(2);
+    expect(
+      arranged().withFixedGeneratedValue(1).withFixedGeneratedValue(2).create().generate(d6),
+    ).toBe(2);
   });
 
   describe("create rejects", () => {
-    const create = (declare: (builder: ReturnType<typeof fixed>) => { create(): unknown }) => () =>
-      declare(fixed()).create();
+    const create =
+      (declare: (builder: ReturnType<typeof arranged>) => { create(): unknown }) => () =>
+        declare(arranged()).create();
 
     test("a builder with no role", () => {
-      expect(() => (fixed() as unknown as { create(): unknown }).create()).toThrow(TypeError);
+      expect(() => (arranged() as unknown as { create(): unknown }).create()).toThrow(TypeError);
     });
 
     test.each([Number.NaN, Infinity, "1"])("the generated value %o", (value) => {
-      expect(create((b) => b.withGeneratedValue(value as number))).toThrow(RangeError);
+      expect(create((b) => b.withFixedGeneratedValue(value as number))).toThrow(RangeError);
     });
 
     test.each([-1, 1.5])("the picked index %o", (index) => {
-      expect(create((b) => b.withPickedIndex(index))).toThrow(RangeError);
+      expect(create((b) => b.withFixedPickedIndex(index))).toThrow(RangeError);
     });
 
     test("an outcome that is not a boolean", () => {
-      expect(create((b) => b.withHappensBeing("yes" as unknown as boolean))).toThrow(TypeError);
+      expect(create((b) => b.withFixedHappensOutcome("yes" as unknown as boolean))).toThrow(
+        TypeError,
+      );
     });
 
     test.each([[[0, 0]], [[1, 2]], [[0, 0.5]]])("the shuffle order %o", (order) => {
-      expect(create((b) => b.withShuffleOrder(order))).toThrow(RangeError);
+      expect(create((b) => b.withFixedShuffleOrder(order))).toThrow(RangeError);
     });
 
     test.each([[[1, Number.NaN]], [[Infinity]], [["1"]]])("the generated value list %o", (list) => {
-      expect(create((b) => b.withManyGeneratedValues(list as number[]))).toThrow(RangeError);
+      expect(create((b) => b.withFixedManyGeneratedValues(list as number[]))).toThrow(RangeError);
     });
 
     test.each([[[-1]], [[0, 1.5]]])("the picked index list %o", (list) => {
-      expect(create((b) => b.withManyPickedIndexes(list))).toThrow(RangeError);
+      expect(create((b) => b.withFixedManyPickedIndexes(list))).toThrow(RangeError);
     });
 
     test("a list that is not an array", () => {
-      expect(create((b) => b.withManyGeneratedValues("12" as unknown as number[]))).toThrow(
+      expect(create((b) => b.withFixedManyGeneratedValues("12" as unknown as number[]))).toThrow(
         TypeError,
       );
-      expect(create((b) => b.withManyPickedIndexes(1 as unknown as number[]))).toThrow(TypeError);
+      expect(create((b) => b.withFixedManyPickedIndexes(1 as unknown as number[]))).toThrow(
+        TypeError,
+      );
     });
 
     test("a shuffle order that is not an array", () => {
-      expect(create((b) => b.withShuffleOrder("012" as unknown as number[]))).toThrow(TypeError);
+      expect(create((b) => b.withFixedShuffleOrder("012" as unknown as number[]))).toThrow(
+        TypeError,
+      );
     });
   });
 });
 
-describe("Sequential provider", () => {
-  test("returns each role's values in order, then repeats the last one", () => {
-    const provider = sequential()
-      .withGeneratedValues([1, 6])
-      .withPickedIndexes([2, 0])
-      .withHappensBeing([true, false])
-      .withShuffleOrders([
-        [1, 0],
-        [0, 1],
-      ])
+describe("Arranged provider, sequenced roles", () => {
+  const repeatLast = { whenExhausted: "repeatLast" } as const;
+
+  test("returns each role's values in order, then repeats the last one with repeatLast", () => {
+    const provider = arranged()
+      .withGeneratedValueSequence([1, 6], repeatLast)
+      .withPickedIndexSequence([2, 0], repeatLast)
+      .withHappensOutcomeSequence([true, false], repeatLast)
+      .withShuffleOrderSequence(
+        [
+          [1, 0],
+          [0, 1],
+        ],
+        repeatLast,
+      )
       .create();
     expect([1, 2, 3].map(() => provider.generate(d6))).toEqual([1, 6, 6]);
     expect([1, 2, 3].map(() => provider.pick({ from: ["a", "b", "c"] }))).toEqual(["c", "a", "a"]);
@@ -310,8 +327,8 @@ describe("Sequential provider", () => {
   });
 
   test("shuffle and toShuffled consume the same orders", () => {
-    const provider = sequential()
-      .withShuffleOrders([
+    const provider = arranged()
+      .withShuffleOrderSequence([
         [1, 0],
         [0, 1],
       ])
@@ -323,27 +340,27 @@ describe("Sequential provider", () => {
   });
 
   test("checks each value as it is consumed", () => {
-    const provider = sequential().withGeneratedValues([4, 9]).create();
+    const provider = arranged().withGeneratedValueSequence([4, 9]).create();
     expect(provider.generate(d6)).toBe(4);
     expect(() => provider.generate(d6)).toThrow(RangeError);
   });
 
   test("keeps its own copy of the values", () => {
     const values = [1];
-    const builder = sequential().withGeneratedValues(values);
+    const builder = arranged().withGeneratedValueSequence(values);
     values[0] = Number.NaN;
     expect(builder.create().generate(d6)).toBe(1);
   });
 
   test("rejects an empty list", () => {
-    expect(() => sequential().withPickedIndexes([]).create()).toThrow(RangeError);
-    expect(() => sequential().withManyGeneratedValueLists([]).create()).toThrow(RangeError);
+    expect(() => arranged().withPickedIndexSequence([]).create()).toThrow(RangeError);
+    expect(() => arranged().withManyGeneratedValuesSequence([]).create()).toThrow(RangeError);
   });
 
   test("returns each list of the many roles in order, then repeats the last one", () => {
-    const provider = sequential()
-      .withManyGeneratedValueLists([[1, 2], [6]])
-      .withManyPickedIndexLists([[0], [1, 1]])
+    const provider = arranged()
+      .withManyGeneratedValuesSequence([[1, 2], [6]], repeatLast)
+      .withManyPickedIndexesSequence([[0], [1, 1]], repeatLast)
       .create();
     expect(provider.generateMany({ count: 2, ...d6 })).toEqual([1, 2]);
     expect(provider.generateMany({ count: 1, ...d6 })).toEqual([6]);
@@ -355,8 +372,119 @@ describe("Sequential provider", () => {
 
   test("keeps its own copy of the lists", () => {
     const list = [1];
-    const builder = sequential().withManyGeneratedValueLists([list]);
+    const builder = arranged().withManyGeneratedValuesSequence([list]);
     list[0] = 9;
     expect(builder.create().generateMany({ count: 1, ...d6 })).toEqual([1]);
+  });
+
+  test("throws by default once a sequence has no value left", () => {
+    const provider = arranged().withGeneratedValueSequence([1, 6]).create();
+    expect(provider.generate(d6)).toBe(1);
+    expect(provider.generate(d6)).toBe(6);
+    expect(() => provider.generate(d6)).toThrow(
+      new RangeError(
+        'The generated value sequence has no value left after 2 calls; pass { whenExhausted: "cycle" } or { whenExhausted: "repeatLast" } to keep going',
+      ),
+    );
+  });
+
+  test.each([
+    [
+      "many generated values",
+      () => {
+        const provider = arranged()
+          .withManyGeneratedValuesSequence([[1]])
+          .create();
+        return () => provider.generateMany({ count: 1, ...d6 });
+      },
+    ],
+    [
+      "picked index",
+      () => {
+        const provider = arranged().withPickedIndexSequence([0]).create();
+        return () => provider.pick({ from: ["a"] });
+      },
+    ],
+    [
+      "many picked indexes",
+      () => {
+        const provider = arranged()
+          .withManyPickedIndexesSequence([[0]])
+          .create();
+        return () => provider.pickMany({ from: ["a"], count: 1 });
+      },
+    ],
+    [
+      "happens outcome",
+      () => {
+        const provider = arranged().withHappensOutcomeSequence([true]).create();
+        return () => provider.happens({ probability: 0.5 });
+      },
+    ],
+    [
+      "shuffle order",
+      () => {
+        const provider = arranged()
+          .withShuffleOrderSequence([[0]])
+          .create();
+        return () => provider.toShuffled({ from: ["a"] });
+      },
+    ],
+  ] as const)("throws by default past the end of the %s sequence", (what, build) => {
+    const call = build();
+    call();
+    expect(call).toThrow(`The ${what} sequence has no value left after 1 calls`);
+  });
+
+  test("starts again from the first value with cycle", () => {
+    const provider = arranged()
+      .withGeneratedValueSequence([1, 2, 3], { whenExhausted: "cycle" })
+      .withShuffleOrderSequence([[1, 0]], { whenExhausted: "cycle" })
+      .create();
+    expect([1, 2, 3, 4, 5, 6, 7].map(() => provider.generate(d6))).toEqual([1, 2, 3, 1, 2, 3, 1]);
+    expect(provider.toShuffled({ from: ["x", "y"] })).toEqual(["y", "x"]);
+    expect(provider.toShuffled({ from: ["x", "y"] })).toEqual(["y", "x"]);
+  });
+
+  test("an explicit throw behaves as the default", () => {
+    const provider = arranged()
+      .withHappensOutcomeSequence([true], { whenExhausted: "throw" })
+      .create();
+    expect(provider.happens({ probability: 0.5 })).toBe(true);
+    expect(() => provider.happens({ probability: 0.5 })).toThrow(RangeError);
+  });
+
+  test("rejects an unknown whenExhausted when declared", () => {
+    expect(() =>
+      arranged().withGeneratedValueSequence([1], { whenExhausted: "loop" as never }),
+    ).toThrow(TypeError);
+  });
+
+  test("rejects an empty sequence whatever whenExhausted says", () => {
+    expect(() =>
+      arranged().withGeneratedValueSequence([], { whenExhausted: "cycle" }).create(),
+    ).toThrow(new RangeError("The generated value sequence needs at least one value"));
+    expect(() =>
+      arranged().withHappensOutcomeSequence([], { whenExhausted: "repeatLast" }).create(),
+    ).toThrow(RangeError);
+  });
+
+  test("mixes fixed and sequenced roles on one provider", () => {
+    const provider = arranged()
+      .withFixedGeneratedValue(4)
+      .withHappensOutcomeSequence([true, false])
+      .create();
+    expect([1, 2, 3].map(() => provider.generate(d6))).toEqual([4, 4, 4]);
+    expect(provider.happens({ probability: 0.5 })).toBe(true);
+    expect(provider.happens({ probability: 0.5 })).toBe(false);
+    expect(Object.keys(provider).sort()).toEqual(["generate", "happens"]);
+  });
+
+  test("a sequence replaces a fixed value for the same role, and the other way round", () => {
+    const sequenced = arranged().withFixedPickedIndex(0).withPickedIndexSequence([1]).create();
+    expect(sequenced.pick({ from: ["a", "b"] })).toBe("b");
+    expect(() => sequenced.pick({ from: ["a", "b"] })).toThrow(RangeError);
+    const fixedAgain = arranged().withPickedIndexSequence([1]).withFixedPickedIndex(0).create();
+    expect([1, 2].map(() => fixedAgain.pick({ from: ["a", "b"] }))).toEqual(["a", "a"]);
   });
 });
