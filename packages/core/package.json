@@ -64,7 +64,7 @@
     "check": "vp check && deno publish --dry-run --allow-dirty && node ../../scripts/check-docs.ts"
   },
   "engines": {
-    "bun": ">=1.0.23",
+    "bun": ">=1.1.27",
     "deno": ">=1.43",
     "node": ">=20.4.0"
   }
