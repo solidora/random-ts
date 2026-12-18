@@ -6,6 +6,7 @@ export interface IRandomSource {
   generateFractional(): number;
 }
 
+const TWO_POW_31 = 2 ** 31;
 const TWO_POW_32 = 2 ** 32;
 const TWO_POW_53 = 2 ** 53;
 
@@ -21,10 +22,16 @@ export function uint32Source(next: () => number): IRandomSource {
   };
   const word53 = (): number => (next() >>> 11) * TWO_POW_32 + next();
   return {
-    generateWhole: (belowValue) =>
-      belowValue <= TWO_POW_32
+    generateWhole: (belowValue) => {
+      // Powers of two up to 2^32 divide 2^32: no draw is ever rejected, so skip the check.
+      if (belowValue === TWO_POW_32) return next();
+      if (belowValue <= TWO_POW_31 && (belowValue & (belowValue - 1)) === 0) {
+        return next() & (belowValue - 1);
+      }
+      return belowValue <= TWO_POW_32
         ? below(TWO_POW_32, next, belowValue)
-        : below(TWO_POW_53, word53, belowValue),
+        : below(TWO_POW_53, word53, belowValue);
+    },
     generateFractional: () => ((next() >>> 5) * 2 ** 26 + (next() >>> 6)) / TWO_POW_53,
   };
 }
@@ -64,12 +71,26 @@ export function sequence<T>(
   };
 }
 
-/** 32-bit word from `crypto.getRandomValues` when the runtime has it, else from `Math.random`. */
+/** How many words the system source fetches per `crypto.getRandomValues` call. */
+const SYSTEM_POOL_WORDS = 256;
+
+/**
+ * 32-bit word from `crypto.getRandomValues` when the runtime has it, else from `Math.random`.
+ * Words come from a pool refilled by one call every 256 words: the call costs far more than
+ * the words it fills.
+ */
 export function systemUint32(): () => number {
   const crypto = globalThis.crypto;
   if (typeof crypto?.getRandomValues === "function") {
-    const buffer = new Uint32Array(1);
-    return () => crypto.getRandomValues(buffer)[0];
+    const pool = new Uint32Array(SYSTEM_POOL_WORDS);
+    let next = SYSTEM_POOL_WORDS;
+    return () => {
+      if (next === SYSTEM_POOL_WORDS) {
+        crypto.getRandomValues(pool);
+        next = 0;
+      }
+      return pool[next++];
+    };
   }
   return () => Math.floor(Math.random() * TWO_POW_32);
 }

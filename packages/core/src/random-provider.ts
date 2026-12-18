@@ -4,6 +4,7 @@ import {
   drawDistinctPositions,
   drawDistinctWeightedPositions,
   drawIndex,
+  drawPositions,
   shuffleInPlace,
 } from "./sampling.ts";
 import type { IRandomSource } from "./sources.ts";
@@ -36,7 +37,9 @@ export class RandomProvider implements IRandomProvider {
     const prepared = prepareRange(range);
     assertEnough(request, prepared.size, `${prepared.as} numbers in the range`);
     if (request.distinct) return drawDistinctNumbers(this.#source, prepared, request.count);
-    return Array.from({ length: request.count }, () => prepared.sample(this.#source));
+    const values = new Array<number>(request.count);
+    for (let i = 0; i < request.count; i++) values[i] = prepared.sample(this.#source);
+    return values;
   }
 
   pick<T>(options: { from: readonly (T | IWeightedChoice<T>)[] }): T {
@@ -62,7 +65,7 @@ export class RandomProvider implements IRandomProvider {
     chances: readonly number[] | undefined,
   ): number[] {
     if (!request.distinct) {
-      return Array.from({ length: request.count }, () => drawIndex(this.#source, length, chances));
+      return drawPositions(this.#source, length, chances, request.count);
     }
     if (chances === undefined) {
       assertEnough(request, length, "values");
