@@ -205,6 +205,8 @@ A fixed role returns its value on every call. A sequence returns its values in o
 - `"cycle"`: starts again from the first value.
 - `"repeatLast"`: returns the last value forever. A fixed role is a one-value sequence that repeats.
 
+An empty sequence throws on its first call. It has nothing to cycle or repeat, so declaring it with `"cycle"` or `"repeatLast"` throws a `RangeError` right away.
+
 Fixed and sequence roles mix on one provider. Declaring a role twice keeps the last declaration.
 
 `create()` returns exactly the roles you declared: `withFixedGeneratedValue()` alone gives an `IRandomNumberGenerator`, all six give an `IRandomProvider`. An undeclared method does not exist on the result, so calling it fails to compile.

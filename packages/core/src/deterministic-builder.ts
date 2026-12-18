@@ -124,7 +124,7 @@ export interface IConfiguredArrangedRandomProviderBuilder<
 > extends IArrangedRandomProviderBuilder<TRoles> {
   /**
    * Builds a provider with exactly the declared roles.
-   * @throws {TypeError | RangeError} If a declared value is invalid, or a sequence is empty.
+   * @throws {TypeError | RangeError} If a declared value is invalid.
    */
   create(): TRoles;
 }
@@ -139,16 +139,15 @@ export interface IDeterministicRandomProviderBuilder {
 
 const sequenceEnds: readonly SequenceEnd[] = ["throw", "cycle", "repeatLast"];
 
-/** @throws {TypeError} If `whenExhausted` is not a sequence end. */
-function readSequenceEnd(options: ISequenceOptions | undefined): SequenceEnd {
-  const end = options?.whenExhausted ?? "throw";
-  if (!sequenceEnds.includes(end)) {
-    throw new TypeError(
-      `\`whenExhausted\` must be "throw", "cycle" or "repeatLast", not ${String(end)}`,
-    );
-  }
-  return end;
-}
+/** The name of each role, as errors spell it. */
+const roleNames = {
+  numbers: "generated value",
+  numberLists: "many generated values",
+  indexes: "picked index",
+  indexLists: "many picked indexes",
+  outcomes: "happens outcome",
+  orders: "shuffle order",
+} as const;
 
 function assertNumberList(list: readonly number[]): void {
   if (!Array.isArray(list)) throw new TypeError("A declared list must be an array");
@@ -198,10 +197,32 @@ const fixedValue = <T>(value: T): IDeclared<T> => ({
   whenExhausted: "repeatLast",
 });
 
-const sequenceOf = <T>(values: readonly T[], options?: ISequenceOptions): IDeclared<T> => ({
-  values,
-  whenExhausted: readSequenceEnd(options),
-});
+/** @throws {TypeError} If `whenExhausted` is not a sequence end. */
+function readSequenceEnd(what: string, options: ISequenceOptions | undefined): SequenceEnd {
+  const whenExhausted = options?.whenExhausted ?? "throw";
+  if (!sequenceEnds.includes(whenExhausted)) {
+    throw new TypeError(
+      `The ${what} sequence option whenExhausted must be "throw", "cycle" or "repeatLast", not ${String(whenExhausted)}`,
+    );
+  }
+  return whenExhausted;
+}
+
+/**
+ * @throws {TypeError} If `whenExhausted` is not a sequence end.
+ * @throws {RangeError} If the sequence is empty and does not end with `"throw"`.
+ */
+function sequenceOf<T>(
+  what: string,
+  values: readonly T[],
+  options: ISequenceOptions | undefined,
+): IDeclared<T> {
+  const whenExhausted = readSequenceEnd(what, options);
+  if (values.length === 0 && whenExhausted !== "throw") {
+    throw new RangeError(`An empty ${what} sequence can't use whenExhausted "${whenExhausted}"`);
+  }
+  return { values, whenExhausted };
+}
 
 /** Builds a role from its validated sequence, or nothing when the role was not declared. */
 function role<T, R>(
@@ -212,7 +233,6 @@ function role<T, R>(
 ): R | undefined {
   if (declared === undefined) return undefined;
   const { values, whenExhausted } = declared;
-  if (values.length === 0) throw new RangeError(`The ${what} sequence needs at least one value`);
   values.forEach(check);
   return build(sequence(values, whenExhausted, what));
 }
@@ -232,7 +252,7 @@ class ArrangedRandomProviderBuilder {
   }
 
   withGeneratedValueSequence(values: readonly number[], options?: ISequenceOptions): this {
-    this.#numbers = sequenceOf([...values], options);
+    this.#numbers = sequenceOf(roleNames.numbers, [...values], options);
     return this;
   }
 
@@ -245,7 +265,7 @@ class ArrangedRandomProviderBuilder {
     lists: readonly (readonly number[])[],
     options?: ISequenceOptions,
   ): this {
-    this.#numberLists = sequenceOf(copyLists(lists), options);
+    this.#numberLists = sequenceOf(roleNames.numberLists, copyLists(lists), options);
     return this;
   }
 
@@ -255,7 +275,7 @@ class ArrangedRandomProviderBuilder {
   }
 
   withPickedIndexSequence(indexes: readonly number[], options?: ISequenceOptions): this {
-    this.#indexes = sequenceOf([...indexes], options);
+    this.#indexes = sequenceOf(roleNames.indexes, [...indexes], options);
     return this;
   }
 
@@ -268,7 +288,7 @@ class ArrangedRandomProviderBuilder {
     lists: readonly (readonly number[])[],
     options?: ISequenceOptions,
   ): this {
-    this.#indexLists = sequenceOf(copyLists(lists), options);
+    this.#indexLists = sequenceOf(roleNames.indexLists, copyLists(lists), options);
     return this;
   }
 
@@ -278,7 +298,7 @@ class ArrangedRandomProviderBuilder {
   }
 
   withHappensOutcomeSequence(outcomes: readonly boolean[], options?: ISequenceOptions): this {
-    this.#outcomes = sequenceOf([...outcomes], options);
+    this.#outcomes = sequenceOf(roleNames.outcomes, [...outcomes], options);
     return this;
   }
 
@@ -291,23 +311,18 @@ class ArrangedRandomProviderBuilder {
     orders: readonly (readonly number[])[],
     options?: ISequenceOptions,
   ): this {
-    this.#orders = sequenceOf([...orders], options);
+    this.#orders = sequenceOf(roleNames.orders, [...orders], options);
     return this;
   }
 
   create(): object {
     const roles = [
-      role("generated value", this.#numbers, assertGeneratable, deterministicGenerator),
-      role(
-        "many generated values",
-        this.#numberLists,
-        assertNumberList,
-        deterministicManyGenerator,
-      ),
-      role("picked index", this.#indexes, assertIndex, deterministicPicker),
-      role("many picked indexes", this.#indexLists, assertIndexList, deterministicManyPicker),
-      role("happens outcome", this.#outcomes, assertOutcome, deterministicEventDecider),
-      role("shuffle order", this.#orders, assertPermutation, deterministicShuffler),
+      role(roleNames.numbers, this.#numbers, assertGeneratable, deterministicGenerator),
+      role(roleNames.numberLists, this.#numberLists, assertNumberList, deterministicManyGenerator),
+      role(roleNames.indexes, this.#indexes, assertIndex, deterministicPicker),
+      role(roleNames.indexLists, this.#indexLists, assertIndexList, deterministicManyPicker),
+      role(roleNames.outcomes, this.#outcomes, assertOutcome, deterministicEventDecider),
+      role(roleNames.orders, this.#orders, assertPermutation, deterministicShuffler),
     ].filter((built) => built !== undefined);
     if (roles.length === 0) throw new TypeError("Declare at least one role before `create()`");
     return Object.assign({}, ...roles) as object;
