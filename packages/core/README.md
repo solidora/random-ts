@@ -281,7 +281,7 @@ In a test, `createRandomProvider().asSequential().withGeneratedValues([50, 100, 
 
 ## Compatibility
 
-[See requirements](https://solidora.github.io/typescript/#compatibility)
+[See compatibility](https://solidora.github.io/typescript/#compatibility)
 
 ## License
 
