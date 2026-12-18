@@ -1,4 +1,4 @@
-/** Deterministic random providers: fixed, sequential and seeded. Deterministic is a property,
+/** Deterministic random providers: arranged and seeded. Deterministic is a property,
  * not a test-only label: seeded providers suit production too, for games or simulations.
  * @module */
 export { createDeterministicRandomProvider as createRandomProvider } from "./deterministic-builder.ts";
@@ -7,13 +7,12 @@ export {
   sfc32PseudoRandomAlgorithm,
 } from "./pseudo-random-algorithms.ts";
 export type {
-  IConfiguredFixedRandomProviderBuilder,
-  IConfiguredSequentialRandomProviderBuilder,
+  IArrangedRandomProviderBuilder,
+  IConfiguredArrangedRandomProviderBuilder,
   IDeterministicRandomProviderBuilder,
-  IFixedRandomProviderBuilder,
   ISeededRandomProviderBuilder,
-  ISequentialRandomProviderBuilder,
 } from "./deterministic-builder.ts";
+export type { ISequenceOptions, SequenceEnd } from "./sources.ts";
 export type {
   IRandomEventDecider,
   IRandomManyNumberGenerator,

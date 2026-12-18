@@ -68,48 +68,56 @@ test("builders return the provider type their configuration calls for", () => {
     createRandomProvider().asSeeded().withSeed(1).create(),
   ).toEqualTypeOf<ISeededRandomProvider>();
   // @ts-expect-error withAlgorithm exists only on the seeded builder
-  expect(() => createRandomProvider().asFixed().withAlgorithm);
+  expect(() => createRandomProvider().asArranged().withAlgorithm);
   // @ts-expect-error there is no range on builders
   expect(() => createSystem().withRange);
 });
 
-test("fixed and sequential providers have exactly the declared roles", () => {
-  const fixed = createRandomProvider().asFixed();
-  expectTypeOf(fixed.withGeneratedValue(1).create()).toEqualTypeOf<IRandomNumberGenerator>();
-  expectTypeOf(fixed.withPickedIndex(0).create()).toEqualTypeOf<IRandomPicker>();
-  expectTypeOf(fixed.withHappensBeing(true).create()).toEqualTypeOf<IRandomEventDecider>();
-  expectTypeOf(fixed.withShuffleOrder([0]).create()).toEqualTypeOf<IRandomShuffler>();
+test("arranged providers have exactly the declared roles", () => {
+  const arranged = createRandomProvider().asArranged();
   expectTypeOf(
-    fixed.withManyGeneratedValues([1]).create(),
+    arranged.withFixedGeneratedValue(1).create(),
+  ).toEqualTypeOf<IRandomNumberGenerator>();
+  expectTypeOf(arranged.withFixedPickedIndex(0).create()).toEqualTypeOf<IRandomPicker>();
+  expectTypeOf(
+    arranged.withFixedHappensOutcome(true).create(),
+  ).toEqualTypeOf<IRandomEventDecider>();
+  expectTypeOf(arranged.withFixedShuffleOrder([0]).create()).toEqualTypeOf<IRandomShuffler>();
+  expectTypeOf(
+    arranged.withFixedManyGeneratedValues([1]).create(),
   ).toEqualTypeOf<IRandomManyNumberGenerator>();
-  expectTypeOf(fixed.withManyPickedIndexes([0]).create()).toEqualTypeOf<IRandomManyPicker>();
-  expectTypeOf(fixed.withGeneratedValue(1).withPickedIndex(0).create()).toEqualTypeOf<
-    IRandomNumberGenerator & IRandomPicker
-  >();
+  expectTypeOf(
+    arranged.withFixedManyPickedIndexes([0]).create(),
+  ).toEqualTypeOf<IRandomManyPicker>();
+  expectTypeOf(
+    arranged.withFixedGeneratedValue(1).withPickedIndexSequence([0]).create(),
+  ).toEqualTypeOf<IRandomNumberGenerator & IRandomPicker>();
   const full = createRandomProvider()
-    .asSequential()
-    .withGeneratedValues([1])
-    .withManyGeneratedValueLists([[1]])
-    .withPickedIndexes([0])
-    .withManyPickedIndexLists([[0]])
-    .withHappensBeing([true])
-    .withShuffleOrders([[0]])
+    .asArranged()
+    .withGeneratedValueSequence([1])
+    .withManyGeneratedValuesSequence([[1]], { whenExhausted: "cycle" })
+    .withPickedIndexSequence([0], { whenExhausted: "repeatLast" })
+    .withManyPickedIndexesSequence([[0]])
+    .withHappensOutcomeSequence([true], { whenExhausted: "throw" })
+    .withShuffleOrderSequence([[0]])
     .create();
   expectTypeOf(full).toExtend<IRandomProvider>();
 
-  const generatorOnly = fixed.withGeneratedValue(1).create();
+  const generatorOnly = arranged.withFixedGeneratedValue(1).create();
   // @ts-expect-error pick was not declared
   expect(() => generatorOnly.pick);
   // @ts-expect-error nothing declared, nothing to create
-  expect(() => fixed.create);
-  // @ts-expect-error a fixed builder takes one value, not a list
-  expect(() => fixed.withGeneratedValue([1]));
-  // @ts-expect-error a sequential builder takes a list
-  expect(() => createRandomProvider().asSequential().withGeneratedValues(1));
-  // @ts-expect-error singular names belong to the fixed builder
-  expect(() => createRandomProvider().asSequential().withGeneratedValue);
-  // @ts-expect-error a fixed builder takes one list, not a list of lists
-  expect(() => fixed.withManyGeneratedValues([[1]]));
-  // @ts-expect-error lists of lists belong to the sequential builder
-  expect(() => fixed.withManyGeneratedValueLists);
+  expect(() => arranged.create);
+  // @ts-expect-error a fixed role takes one value, not a list
+  expect(() => arranged.withFixedGeneratedValue([1]));
+  // @ts-expect-error a sequence takes a list
+  expect(() => arranged.withGeneratedValueSequence(1));
+  // @ts-expect-error a fixed role takes one list, not a list of lists
+  expect(() => arranged.withFixedManyGeneratedValues([[1]]));
+  // @ts-expect-error whenExhausted only knows throw, cycle and repeatLast
+  expect(() => arranged.withGeneratedValueSequence([1], { whenExhausted: "loop" }));
+  // @ts-expect-error fixed roles take no sequence options
+  expect(() => arranged.withFixedGeneratedValue(1, { whenExhausted: "cycle" }));
+  // @ts-expect-error asFixed and asSequential became asArranged
+  expect(() => createRandomProvider().asFixed);
 });

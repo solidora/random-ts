@@ -8,7 +8,8 @@ import {
   deterministicPicker,
   deterministicShuffler,
 } from "./deterministic-roles.ts";
-import { uint32Source } from "./sources.ts";
+import { sequence, uint32Source } from "./sources.ts";
+import type { ISequenceOptions, SequenceEnd } from "./sources.ts";
 import type {
   IRandomEventDecider,
   IRandomManyNumberGenerator,
@@ -35,136 +36,132 @@ export interface ISeededRandomProviderBuilder {
 }
 
 /**
- * Declares the roles of a fixed random provider: each role returns its value on every call.
- * Each call checks the value against its arguments, and throws a `RangeError` if the system
+ * Declares the roles of an arranged random provider, from the values you give. A
+ * `withFixed<Role>()` method returns its value on every call. A `with<Role>Sequence()` method
+ * returns its values in order, then throws a `RangeError` unless `whenExhausted` says to `"cycle"` or
+ * `"repeatLast"`. Fixed and sequenced roles mix freely, and the last call for a role wins.
+ * Each call checks its value against its arguments, and throws a `RangeError` if the system
  * provider could not return it.
  */
-export interface IFixedRandomProviderBuilder<TRoles = unknown> {
+export interface IArrangedRandomProviderBuilder<TRoles = unknown> {
   /** Declares `generate()`: the number must lie in the call's range. */
-  withGeneratedValue(
+  withFixedGeneratedValue(
     value: number,
-  ): IConfiguredFixedRandomProviderBuilder<TRoles & IRandomNumberGenerator>;
+  ): IConfiguredArrangedRandomProviderBuilder<TRoles & IRandomNumberGenerator>;
+  /** Declares `generate()`: each number must lie in the range of the call that returns it. */
+  withGeneratedValueSequence(
+    values: readonly number[],
+    options?: ISequenceOptions,
+  ): IConfiguredArrangedRandomProviderBuilder<TRoles & IRandomNumberGenerator>;
   /**
    * Declares `generateMany()`: the list must hold `count` numbers, each in the call's range,
    * all different when `distinct` is `true`.
    */
-  withManyGeneratedValues(
+  withFixedManyGeneratedValues(
     values: readonly number[],
-  ): IConfiguredFixedRandomProviderBuilder<TRoles & IRandomManyNumberGenerator>;
-  /** Declares `pick()`: the index must exist in `from`, with chances above 0 if weighted. */
-  withPickedIndex(index: number): IConfiguredFixedRandomProviderBuilder<TRoles & IRandomPicker>;
-  /**
-   * Declares `pickMany()` with indexes into `from`: `count` of them, each with chances above 0
-   * if weighted, all different when `distinct` is `true`.
-   */
-  withManyPickedIndexes(
-    indexes: readonly number[],
-  ): IConfiguredFixedRandomProviderBuilder<TRoles & IRandomManyPicker>;
-  /** Declares `happens()`: `true` needs chances above 0, `false` chances below certainty. */
-  withHappensBeing(
-    outcome: boolean,
-  ): IConfiguredFixedRandomProviderBuilder<TRoles & IRandomEventDecider>;
-  /**
-   * Declares `shuffle()` and `toShuffled()` with the source index of each item, e.g. `[2, 0, 1]`.
-   * The order must have as many indexes as `from` has items.
-   */
-  withShuffleOrder(
-    order: readonly number[],
-  ): IConfiguredFixedRandomProviderBuilder<TRoles & IRandomShuffler>;
-}
-
-/** A fixed builder with at least one role, ready to build. */
-export interface IConfiguredFixedRandomProviderBuilder<
-  TRoles,
-> extends IFixedRandomProviderBuilder<TRoles> {
-  /**
-   * Builds a provider with exactly the declared roles.
-   * @throws {TypeError | RangeError} If a declared value is invalid.
-   */
-  create(): TRoles;
-}
-
-/**
- * Declares the roles of a sequential random provider: each role returns its values in order,
- * then repeats the last one. Each call checks the value against its arguments, and throws a
- * `RangeError` if the system provider could not return it.
- */
-export interface ISequentialRandomProviderBuilder<TRoles = unknown> {
-  /** Declares `generate()`: each number must lie in the range of the call that returns it. */
-  withGeneratedValues(
-    values: readonly number[],
-  ): IConfiguredSequentialRandomProviderBuilder<TRoles & IRandomNumberGenerator>;
+  ): IConfiguredArrangedRandomProviderBuilder<TRoles & IRandomManyNumberGenerator>;
   /**
    * Declares `generateMany()`, one list per call: each list must hold `count` numbers in the
    * range of its call, all different when `distinct` is `true`.
    */
-  withManyGeneratedValueLists(
+  withManyGeneratedValuesSequence(
     lists: readonly (readonly number[])[],
-  ): IConfiguredSequentialRandomProviderBuilder<TRoles & IRandomManyNumberGenerator>;
+    options?: ISequenceOptions,
+  ): IConfiguredArrangedRandomProviderBuilder<TRoles & IRandomManyNumberGenerator>;
+  /** Declares `pick()`: the index must exist in `from`, with chances above 0 if weighted. */
+  withFixedPickedIndex(
+    index: number,
+  ): IConfiguredArrangedRandomProviderBuilder<TRoles & IRandomPicker>;
   /** Declares `pick()`: each index must exist in `from`, with chances above 0 if weighted. */
-  withPickedIndexes(
+  withPickedIndexSequence(
     indexes: readonly number[],
-  ): IConfiguredSequentialRandomProviderBuilder<TRoles & IRandomPicker>;
+    options?: ISequenceOptions,
+  ): IConfiguredArrangedRandomProviderBuilder<TRoles & IRandomPicker>;
+  /**
+   * Declares `pickMany()` with indexes into `from`: `count` of them, each with chances above 0
+   * if weighted, all different when `distinct` is `true`.
+   */
+  withFixedManyPickedIndexes(
+    indexes: readonly number[],
+  ): IConfiguredArrangedRandomProviderBuilder<TRoles & IRandomManyPicker>;
   /**
    * Declares `pickMany()`, one list of indexes into `from` per call: `count` of them, each with
    * chances above 0 if weighted, all different when `distinct` is `true`.
    */
-  withManyPickedIndexLists(
+  withManyPickedIndexesSequence(
     lists: readonly (readonly number[])[],
-  ): IConfiguredSequentialRandomProviderBuilder<TRoles & IRandomManyPicker>;
+    options?: ISequenceOptions,
+  ): IConfiguredArrangedRandomProviderBuilder<TRoles & IRandomManyPicker>;
   /** Declares `happens()`: `true` needs chances above 0, `false` chances below certainty. */
-  withHappensBeing(
+  withFixedHappensOutcome(
+    outcome: boolean,
+  ): IConfiguredArrangedRandomProviderBuilder<TRoles & IRandomEventDecider>;
+  /** Declares `happens()`: `true` needs chances above 0, `false` chances below certainty. */
+  withHappensOutcomeSequence(
     outcomes: readonly boolean[],
-  ): IConfiguredSequentialRandomProviderBuilder<TRoles & IRandomEventDecider>;
+    options?: ISequenceOptions,
+  ): IConfiguredArrangedRandomProviderBuilder<TRoles & IRandomEventDecider>;
+  /**
+   * Declares `shuffle()` and `toShuffled()` with the source index of each item, e.g. `[2, 0, 1]`.
+   * The order must have as many indexes as `from` has items.
+   */
+  withFixedShuffleOrder(
+    order: readonly number[],
+  ): IConfiguredArrangedRandomProviderBuilder<TRoles & IRandomShuffler>;
   /**
    * Declares `shuffle()` and `toShuffled()`, which take turns on the same orders. Each order
    * lists the source index of each item, e.g. `[2, 0, 1]`, and must match the length of `from`.
    */
-  withShuffleOrders(
+  withShuffleOrderSequence(
     orders: readonly (readonly number[])[],
-  ): IConfiguredSequentialRandomProviderBuilder<TRoles & IRandomShuffler>;
+    options?: ISequenceOptions,
+  ): IConfiguredArrangedRandomProviderBuilder<TRoles & IRandomShuffler>;
 }
 
-/** A sequential builder with at least one role, ready to build. */
-export interface IConfiguredSequentialRandomProviderBuilder<
+/** An arranged builder with at least one role, ready to build. */
+export interface IConfiguredArrangedRandomProviderBuilder<
   TRoles,
-> extends ISequentialRandomProviderBuilder<TRoles> {
+> extends IArrangedRandomProviderBuilder<TRoles> {
   /**
    * Builds a provider with exactly the declared roles.
-   * @throws {TypeError | RangeError} If a declared value is invalid, or a list is empty.
+   * @throws {TypeError | RangeError} If a declared value is invalid, or a sequence is empty.
    */
   create(): TRoles;
 }
 
 /** Chooses how a deterministic random provider draws its values. */
 export interface IDeterministicRandomProviderBuilder {
-  /** Returns the same declared value on every call. */
-  asFixed(): IFixedRandomProviderBuilder;
-  /** Returns declared values in order, then repeats the last one. */
-  asSequential(): ISequentialRandomProviderBuilder;
+  /** Returns the values you declare, fixed or in sequence. */
+  asArranged(): IArrangedRandomProviderBuilder;
   /** Draws from a seeded algorithm: the same seed gives the same values. */
   asSeeded(): ISeededRandomProviderBuilder;
 }
 
-/** Validates each declared value of a role. */
-function checked<T>(name: string, values: readonly T[], check: (value: T) => void): readonly T[] {
-  if (values.length === 0) throw new RangeError(`\`${name}\` needs at least one value`);
-  values.forEach(check);
-  return values;
+const sequenceEnds: readonly SequenceEnd[] = ["throw", "cycle", "repeatLast"];
+
+/** @throws {TypeError} If `whenExhausted` is not a sequence end. */
+function readSequenceEnd(options: ISequenceOptions | undefined): SequenceEnd {
+  const end = options?.whenExhausted ?? "throw";
+  if (!sequenceEnds.includes(end)) {
+    throw new TypeError(
+      `\`whenExhausted\` must be "throw", "cycle" or "repeatLast", not ${String(end)}`,
+    );
+  }
+  return end;
 }
 
 function assertNumberList(list: readonly number[]): void {
   if (!Array.isArray(list)) throw new TypeError("A declared list must be an array");
-  for (const value of list) {
-    if (typeof value !== "number" || !Number.isFinite(value)) {
-      throw new RangeError(`The declared value ${String(value)} cannot be generated`);
-    }
-  }
+  list.forEach(assertGeneratable);
+}
+
+function assertIndex(index: number): void {
+  assertCount("index", index, 0);
 }
 
 function assertIndexList(list: readonly number[]): void {
   if (!Array.isArray(list)) throw new TypeError("A declared list must be an array");
-  for (const index of list) assertCount("index", index, 0);
+  list.forEach(assertIndex);
 }
 
 /** Copies a list of lists, so later changes to the caller's arrays do not leak in. */
@@ -190,107 +187,130 @@ function assertOutcome(outcome: boolean): void {
   if (typeof outcome !== "boolean") throw new TypeError("Outcomes must be booleans");
 }
 
-/** Builds a role from its declared values, or nothing when the role was not declared. */
-function role<T, R>(declared: T | undefined, build: (declared: T) => R): R | undefined {
-  return declared === undefined ? undefined : build(declared);
+/** The declared values of one role, and what happens after the last one. */
+interface IDeclared<T> {
+  readonly values: readonly T[];
+  readonly whenExhausted: SequenceEnd;
+}
+
+const fixedValue = <T>(value: T): IDeclared<T> => ({
+  values: [value],
+  whenExhausted: "repeatLast",
+});
+
+const sequenceOf = <T>(values: readonly T[], options?: ISequenceOptions): IDeclared<T> => ({
+  values,
+  whenExhausted: readSequenceEnd(options),
+});
+
+/** Builds a role from its validated sequence, or nothing when the role was not declared. */
+function role<T, R>(
+  what: string,
+  declared: IDeclared<T> | undefined,
+  check: (value: T) => void,
+  build: (next: () => T) => R,
+): R | undefined {
+  if (declared === undefined) return undefined;
+  const { values, whenExhausted } = declared;
+  if (values.length === 0) throw new RangeError(`The ${what} sequence needs at least one value`);
+  values.forEach(check);
+  return build(sequence(values, whenExhausted, what));
 }
 
 /** Holds each role's declared values, then builds a provider with exactly those roles. */
-class DeclaredRandomProviderBuilder {
-  protected numbers: readonly number[] | undefined;
-  protected numberLists: readonly (readonly number[])[] | undefined;
-  protected indexes: readonly number[] | undefined;
-  protected indexLists: readonly (readonly number[])[] | undefined;
-  protected outcomes: readonly boolean[] | undefined;
-  protected orders: readonly (readonly number[])[] | undefined;
+class ArrangedRandomProviderBuilder {
+  #numbers: IDeclared<number> | undefined;
+  #numberLists: IDeclared<readonly number[]> | undefined;
+  #indexes: IDeclared<number> | undefined;
+  #indexLists: IDeclared<readonly number[]> | undefined;
+  #outcomes: IDeclared<boolean> | undefined;
+  #orders: IDeclared<readonly number[]> | undefined;
+
+  withFixedGeneratedValue(value: number): this {
+    this.#numbers = fixedValue(value);
+    return this;
+  }
+
+  withGeneratedValueSequence(values: readonly number[], options?: ISequenceOptions): this {
+    this.#numbers = sequenceOf([...values], options);
+    return this;
+  }
+
+  withFixedManyGeneratedValues(values: readonly number[]): this {
+    this.#numberLists = fixedValue(copyLists([values])[0]);
+    return this;
+  }
+
+  withManyGeneratedValuesSequence(
+    lists: readonly (readonly number[])[],
+    options?: ISequenceOptions,
+  ): this {
+    this.#numberLists = sequenceOf(copyLists(lists), options);
+    return this;
+  }
+
+  withFixedPickedIndex(index: number): this {
+    this.#indexes = fixedValue(index);
+    return this;
+  }
+
+  withPickedIndexSequence(indexes: readonly number[], options?: ISequenceOptions): this {
+    this.#indexes = sequenceOf([...indexes], options);
+    return this;
+  }
+
+  withFixedManyPickedIndexes(indexes: readonly number[]): this {
+    this.#indexLists = fixedValue(copyLists([indexes])[0]);
+    return this;
+  }
+
+  withManyPickedIndexesSequence(
+    lists: readonly (readonly number[])[],
+    options?: ISequenceOptions,
+  ): this {
+    this.#indexLists = sequenceOf(copyLists(lists), options);
+    return this;
+  }
+
+  withFixedHappensOutcome(outcome: boolean): this {
+    this.#outcomes = fixedValue(outcome);
+    return this;
+  }
+
+  withHappensOutcomeSequence(outcomes: readonly boolean[], options?: ISequenceOptions): this {
+    this.#outcomes = sequenceOf([...outcomes], options);
+    return this;
+  }
+
+  withFixedShuffleOrder(order: readonly number[]): this {
+    this.#orders = fixedValue(order);
+    return this;
+  }
+
+  withShuffleOrderSequence(
+    orders: readonly (readonly number[])[],
+    options?: ISequenceOptions,
+  ): this {
+    this.#orders = sequenceOf([...orders], options);
+    return this;
+  }
 
   create(): object {
     const roles = [
-      role(this.numbers, (values) =>
-        deterministicGenerator(checked("generated values", values, assertGeneratable)),
+      role("generated value", this.#numbers, assertGeneratable, deterministicGenerator),
+      role(
+        "many generated values",
+        this.#numberLists,
+        assertNumberList,
+        deterministicManyGenerator,
       ),
-      role(this.numberLists, (lists) =>
-        deterministicManyGenerator(checked("generated value lists", lists, assertNumberList)),
-      ),
-      role(this.indexes, (indexes) =>
-        deterministicPicker(checked("picked indexes", indexes, (i) => assertCount("index", i, 0))),
-      ),
-      role(this.indexLists, (lists) =>
-        deterministicManyPicker(checked("picked index lists", lists, assertIndexList)),
-      ),
-      role(this.outcomes, (outcomes) =>
-        deterministicEventDecider(checked("outcomes", outcomes, assertOutcome)),
-      ),
-      role(this.orders, (orders) =>
-        deterministicShuffler(checked("shuffle orders", orders, assertPermutation)),
-      ),
+      role("picked index", this.#indexes, assertIndex, deterministicPicker),
+      role("many picked indexes", this.#indexLists, assertIndexList, deterministicManyPicker),
+      role("happens outcome", this.#outcomes, assertOutcome, deterministicEventDecider),
+      role("shuffle order", this.#orders, assertPermutation, deterministicShuffler),
     ].filter((built) => built !== undefined);
     if (roles.length === 0) throw new TypeError("Declare at least one role before `create()`");
     return Object.assign({}, ...roles) as object;
-  }
-}
-
-class FixedRandomProviderBuilder extends DeclaredRandomProviderBuilder {
-  withGeneratedValue(value: number): this {
-    this.numbers = [value];
-    return this;
-  }
-
-  withManyGeneratedValues(values: readonly number[]): this {
-    this.numberLists = copyLists([values]);
-    return this;
-  }
-
-  withPickedIndex(index: number): this {
-    this.indexes = [index];
-    return this;
-  }
-
-  withManyPickedIndexes(indexes: readonly number[]): this {
-    this.indexLists = copyLists([indexes]);
-    return this;
-  }
-
-  withHappensBeing(outcome: boolean): this {
-    this.outcomes = [outcome];
-    return this;
-  }
-
-  withShuffleOrder(order: readonly number[]): this {
-    this.orders = [order];
-    return this;
-  }
-}
-
-class SequentialRandomProviderBuilder extends DeclaredRandomProviderBuilder {
-  withGeneratedValues(values: readonly number[]): this {
-    this.numbers = [...values];
-    return this;
-  }
-
-  withManyGeneratedValueLists(lists: readonly (readonly number[])[]): this {
-    this.numberLists = copyLists(lists);
-    return this;
-  }
-
-  withPickedIndexes(indexes: readonly number[]): this {
-    this.indexes = [...indexes];
-    return this;
-  }
-
-  withManyPickedIndexLists(lists: readonly (readonly number[])[]): this {
-    this.indexLists = copyLists(lists);
-    return this;
-  }
-
-  withHappensBeing(outcomes: readonly boolean[]): this {
-    this.outcomes = [...outcomes];
-    return this;
-  }
-
-  withShuffleOrders(orders: readonly (readonly number[])[]): this {
-    this.orders = [...orders];
-    return this;
   }
 }
 
@@ -316,12 +336,8 @@ class SeededRandomProviderBuilder implements ISeededRandomProviderBuilder {
 }
 
 class DeterministicRandomProviderBuilder {
-  asFixed(): FixedRandomProviderBuilder {
-    return new FixedRandomProviderBuilder();
-  }
-
-  asSequential(): SequentialRandomProviderBuilder {
-    return new SequentialRandomProviderBuilder();
+  asArranged(): ArrangedRandomProviderBuilder {
+    return new ArrangedRandomProviderBuilder();
   }
 
   asSeeded(): SeededRandomProviderBuilder {
@@ -329,7 +345,7 @@ class DeterministicRandomProviderBuilder {
   }
 }
 
-/** Starts building a deterministic random provider: fixed, sequential or seeded. */
+/** Starts building a deterministic random provider: arranged or seeded. */
 export function createDeterministicRandomProvider(): IDeterministicRandomProviderBuilder {
   return new DeterministicRandomProviderBuilder() as unknown as IDeterministicRandomProviderBuilder;
 }
