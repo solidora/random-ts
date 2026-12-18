@@ -19,6 +19,21 @@ describe("System provider", () => {
     expect(getRandomValues).toHaveBeenCalledOnce();
   });
 
+  test("fills a pool of 256 words per crypto.getRandomValues call, in order", () => {
+    let filled = 0;
+    const getRandomValues = vi.fn((buffer: Uint32Array) => {
+      for (let i = 0; i < buffer.length; i++) buffer[i] = filled++;
+      return buffer;
+    });
+    vi.stubGlobal("crypto", { getRandomValues });
+    const words = createRandomProvider()
+      .create()
+      .generateMany({ atLeast: 0, atMost: 2 ** 32 - 1, as: "whole", count: 257 });
+    expect(words).toEqual(Array.from({ length: 257 }, (_, i) => i));
+    expect(getRandomValues).toHaveBeenCalledTimes(2);
+    expect(getRandomValues.mock.calls[0][0]).toHaveLength(256);
+  });
+
   test("falls back to Math.random without crypto", () => {
     vi.stubGlobal("crypto", undefined);
     vi.spyOn(Math, "random").mockReturnValue(0.75);

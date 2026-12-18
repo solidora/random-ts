@@ -5,18 +5,51 @@ import type { IRandomSource } from "./sources.ts";
 // language port: a seed must give the same values in every release and every language.
 
 /**
- * Draws a position from `0` to `chances.length - 1`, each according to its chances, or each
- * with the same chances when `chances` is `undefined`. One draw.
+ * Prepares draws of a position from `0` to `length - 1`, each according to its chances, or each
+ * with the same chances when `chances` is `undefined`. One draw per position.
  */
+export function positionDrawer(
+  length: number,
+  chances: readonly number[] | undefined,
+): (source: IRandomSource) => number {
+  if (chances === undefined) return (source) => source.generateWhole(length);
+  // `ends[i]` is the first ticket past position `i`: the ticket goes to the first end above it.
+  const ends = new Array<number>(chances.length);
+  let total = 0;
+  for (let i = 0; i < chances.length; i++) ends[i] = total += chances[i];
+  return (source) => {
+    const ticket = source.generateWhole(total);
+    let low = 0;
+    let high = ends.length - 1;
+    while (low < high) {
+      const middle = (low + high) >>> 1;
+      if (ends[middle] > ticket) high = middle;
+      else low = middle + 1;
+    }
+    return low;
+  };
+}
+
+/** Draws a position as `positionDrawer` does. One draw. */
 export function drawIndex(
   source: IRandomSource,
   length: number,
   chances: readonly number[] | undefined,
 ): number {
-  if (chances === undefined) return source.generateWhole(length);
-  let ticket = source.generateWhole(chances.reduce((total, value) => total + value));
-  // `findIndex` always succeeds: the tickets of all positions add up to the total.
-  return chances.findIndex((value) => (ticket -= value) < 0);
+  return positionDrawer(length, chances)(source);
+}
+
+/** Draws `count` positions as `positionDrawer` does, repeats allowed: one draw per position. */
+export function drawPositions(
+  source: IRandomSource,
+  length: number,
+  chances: readonly number[] | undefined,
+  count: number,
+): number[] {
+  const draw = positionDrawer(length, chances);
+  const positions = new Array<number>(count);
+  for (let k = 0; k < count; k++) positions[k] = draw(source);
+  return positions;
 }
 
 /**
@@ -49,7 +82,9 @@ export function drawDistinctPositions(
     moved.set(i, at(j));
     moved.set(j, atI);
   }
-  return Array.from({ length: count }, (_, k) => at(size - count + k));
+  const positions = new Array<number>(count);
+  for (let k = 0; k < count; k++) positions[k] = at(size - count + k);
+  return positions;
 }
 
 /**
@@ -62,11 +97,18 @@ export function drawDistinctWeightedPositions(
   count: number,
 ): number[] {
   const left = [...chances];
-  return Array.from({ length: count }, () => {
-    const index = drawIndex(source, left.length, left);
+  let total = 0;
+  for (const value of left) total += value;
+  const positions = new Array<number>(count);
+  for (let k = 0; k < count; k++) {
+    let ticket = source.generateWhole(total);
+    // `findIndex` always succeeds: the tickets of all positions add up to the total.
+    const index = left.findIndex((value) => (ticket -= value) < 0);
+    total -= left[index];
     left[index] = 0;
-    return index;
-  });
+    positions[k] = index;
+  }
+  return positions;
 }
 
 /** Ranges holding at most this many floats draw distinct fractional numbers by enumeration. */

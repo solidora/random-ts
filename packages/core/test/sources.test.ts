@@ -10,6 +10,14 @@ describe("uit32Source", () => {
     expect(source.generateWhole(3)).toBe((2 ** 32 - 2) % 3);
   });
 
+  test("keeps the low bits of one word for powers of two up to 2^32, never rejecting", () => {
+    const source = uint32Source(words([2 ** 32 - 1, 2 ** 32 - 1, 2 ** 32 - 1, 0xdeadbeef]));
+    expect(source.generateWhole(1)).toBe(0);
+    expect(source.generateWhole(2 ** 8)).toBe(255);
+    expect(source.generateWhole(2 ** 31)).toBe(2 ** 31 - 1);
+    expect(source.generateWhole(2 ** 32)).toBe(0xdeadbeef);
+  });
+
   test("builds 53-bit draws from two words for counts beyond 32 bits", () => {
     const source = uint32Source(words([2 ** 32 - 1, 5]));
     expect(source.generateWhole(2 ** 52)).toBe((2 ** 21 - 1) * 2 ** 32 + 5 - 2 ** 52);
