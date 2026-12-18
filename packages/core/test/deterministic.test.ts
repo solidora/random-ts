@@ -3,6 +3,7 @@ import { createRandomProvider } from "../src/deterministic.ts";
 
 const d6 = { atLeast: 1, atMost: 6, as: "whole" } as const;
 const arranged = () => createRandomProvider().asArranged();
+type Arranged = ReturnType<typeof arranged>;
 
 describe("Arranged provider, fixed roles", () => {
   describe("withFixedGeneratedValue", () => {
@@ -352,9 +353,19 @@ describe("Arranged provider, sequenced roles", () => {
     expect(builder.create().generate(d6)).toBe(1);
   });
 
-  test("rejects an empty list", () => {
-    expect(() => arranged().withPickedIndexSequence([]).create()).toThrow(RangeError);
-    expect(() => arranged().withManyGeneratedValuesSequence([]).create()).toThrow(RangeError);
+  test("an empty sequence that throws, throws on its first call", () => {
+    const provider = arranged()
+      .withPickedIndexSequence([])
+      .withManyGeneratedValuesSequence([], { whenExhausted: "throw" })
+      .create();
+    expect(() => provider.pick({ from: ["a"] })).toThrow(
+      new RangeError(
+        'The picked index sequence has no value left after 0 calls; pass { whenExhausted: "cycle" } or { whenExhausted: "repeatLast" } to keep going',
+      ),
+    );
+    expect(() => provider.generateMany({ count: 1, ...d6 })).toThrow(
+      "The many generated values sequence has no value left after 0 calls",
+    );
   });
 
   test("returns each list of the many roles in order, then repeats the last one", () => {
@@ -457,16 +468,48 @@ describe("Arranged provider, sequenced roles", () => {
   test("rejects an unknown whenExhausted when declared", () => {
     expect(() =>
       arranged().withGeneratedValueSequence([1], { whenExhausted: "loop" as never }),
-    ).toThrow(TypeError);
+    ).toThrow(
+      new TypeError(
+        'The generated value sequence option whenExhausted must be "throw", "cycle" or "repeatLast", not loop',
+      ),
+    );
   });
 
-  test("rejects an empty sequence whatever whenExhausted says", () => {
-    expect(() =>
-      arranged().withGeneratedValueSequence([], { whenExhausted: "cycle" }).create(),
-    ).toThrow(new RangeError("The generated value sequence needs at least one value"));
-    expect(() =>
-      arranged().withHappensOutcomeSequence([], { whenExhausted: "repeatLast" }).create(),
-    ).toThrow(RangeError);
+  test.each([
+    [
+      "generated value",
+      "cycle",
+      (b: Arranged) => b.withGeneratedValueSequence([], { whenExhausted: "cycle" }),
+    ],
+    [
+      "many generated values",
+      "repeatLast",
+      (b: Arranged) => b.withManyGeneratedValuesSequence([], { whenExhausted: "repeatLast" }),
+    ],
+    [
+      "picked index",
+      "cycle",
+      (b: Arranged) => b.withPickedIndexSequence([], { whenExhausted: "cycle" }),
+    ],
+    [
+      "many picked indexes",
+      "repeatLast",
+      (b: Arranged) => b.withManyPickedIndexesSequence([], { whenExhausted: "repeatLast" }),
+    ],
+    [
+      "happens outcome",
+      "cycle",
+      (b: Arranged) => b.withHappensOutcomeSequence([], { whenExhausted: "cycle" }),
+    ],
+    [
+      "shuffle order",
+      "repeatLast",
+      (b: Arranged) => b.withShuffleOrderSequence([], { whenExhausted: "repeatLast" }),
+    ],
+  ] as const)("rejects an empty %s sequence with %s when declared", (what, end, declare) => {
+    expect(() => declare(arranged())).toThrow(
+      new RangeError(`An empty ${what} sequence can't use whenExhausted "${end}"`),
+    );
   });
 
   test("mixes fixed and sequenced roles on one provider", () => {
