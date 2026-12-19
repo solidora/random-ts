@@ -36,26 +36,41 @@ export function uint32Source(next: () => number): IRandomSource {
   };
 }
 
-/** How many words the system source fetches per `crypto.getRandomValues` call. */
-const SYSTEM_POOL_WORDS = 256;
+/** Draws random bytes from a cryptographically secure source. */
+export interface ISecureRandomByteGenerator {
+  /** Returns `length` bytes drawn from a cryptographically secure source. */
+  generateBytes(options: { length: number }): Uint8Array;
+}
+
+/** How many words the secure source fetches per `generateBytes` call. */
+const SECURE_POOL_WORDS = 256;
+const SECURE_POOL_BYTES = SECURE_POOL_WORDS * 4;
+
+/** 32-bit word from `Math.random`. */
+export function mathRandomUint32(): number {
+  return (Math.random() * TWO_POW_32) >>> 0;
+}
 
 /**
- * 32-bit word from `crypto.getRandomValues` when the runtime has it, else from `Math.random`.
- * Words come from a pool refilled by one call every 256 words: the call costs far more than
- * the words it fills.
+ * 32-bit word from `bytes`. Words come from a pool refilled by one `generateBytes` call every
+ * 256 words: the call costs far more than the words it fills.
+ * @throws {TypeError} If `generateBytes` returns anything other than the 1024 bytes asked for.
  */
-export function systemUint32(): () => number {
-  const crypto = globalThis.crypto;
-  if (typeof crypto?.getRandomValues === "function") {
-    const pool = new Uint32Array(SYSTEM_POOL_WORDS);
-    let next = SYSTEM_POOL_WORDS;
-    return () => {
-      if (next === SYSTEM_POOL_WORDS) {
-        crypto.getRandomValues(pool);
-        next = 0;
+export function secureUint32(bytes: ISecureRandomByteGenerator): () => number {
+  const pool = new Uint32Array(SECURE_POOL_WORDS);
+  const poolBytes = new Uint8Array(pool.buffer);
+  let next = SECURE_POOL_WORDS;
+  return () => {
+    if (next === SECURE_POOL_WORDS) {
+      const drawn = bytes.generateBytes({ length: SECURE_POOL_BYTES });
+      if (drawn?.length !== SECURE_POOL_BYTES) {
+        throw new TypeError(
+          `The secure source must return a Uint8Array of the ${SECURE_POOL_BYTES} bytes asked for`,
+        );
       }
-      return pool[next++];
-    };
-  }
-  return () => Math.floor(Math.random() * TWO_POW_32);
+      poolBytes.set(drawn);
+      next = 0;
+    }
+    return pool[next++];
+  };
 }
