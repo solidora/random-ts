@@ -161,10 +161,11 @@ describe("Secure provider", () => {
     expect(provider.generate({ atLeast: 0, below: 2 ** 32, as: "whole" })).toBe(2 ** 32 - 1);
   });
 
-  test("throws when the source returns another number of bytes", () => {
-    const provider = createRandomProvider()
-      .asSecure({ generateBytes: ({ length }) => new Uint8Array(length - 1) })
-      .create();
+  test.each([
+    ["too few bytes", ({ length }: { length: number }) => new Uint8Array(length - 1)],
+    ["nothing", () => undefined as unknown as Uint8Array],
+  ])("throws when the source returns %s", (_, generateBytes) => {
+    const provider = createRandomProvider().asSecure({ generateBytes }).create();
     expect(() => provider.generate({ atLeast: 0, below: 4, as: "whole" })).toThrow(
       new TypeError("The secure source must return a Uint8Array of the 1024 bytes asked for"),
     );
