@@ -28,8 +28,7 @@
 //   6. once released, the manifest version and the package.json and
 //      deno.json versions agree;
 //   7. a publishable package isn't marked private;
-//   8. no publishable package declares runtime dependencies other than solidora's own
-//      (@solidora/*);
+//   8. a publishable package's only possible runtime dependency is @solidora/core;
 //   9. each package's LICENSE is byte-identical to the repository's.
 //
 // Needs `vp run build` to have run first.
@@ -184,22 +183,28 @@ function checkReleaseMetadata(
   }
 }
 
+/** The one runtime dependency a published package may declare. */
+const ALLOWED_DEPENDENCY = "@solidora/core";
+
 /**
- * A published package installs nothing outside solidora: its only runtime dependencies are
- * solidora's own packages (@solidora/*), which install nothing either. So no third-party
- * dependency of this repository reaches a consumer. The report-only `bun audit` in CI rests on it.
+ * A published package depends on @solidora/core at most, which installs nothing itself. So no
+ * third-party dependency of this repository reaches a consumer. The report-only `bun audit` in
+ * CI rests on it.
  */
-function checkFirstPartyDependenciesOnly(pkg: PackageJson): void {
-  for (const field of ["dependencies", "optionalDependencies"] as const) {
-    const thirdParty = Object.keys(pkg[field] ?? {}).filter(
-      (name) => !name.startsWith("@solidora/"),
+function checkDependencies(pkg: PackageJson): void {
+  const others = Object.keys(pkg.dependencies ?? {}).filter((name) => name !== ALLOWED_DEPENDENCY);
+  if (others.length > 0) {
+    fail(
+      pkg.name,
+      `declares dependencies (${others.join(", ")}) - a published package may only depend on ${ALLOWED_DEPENDENCY}`,
     );
-    if (thirdParty.length > 0) {
-      fail(
-        pkg.name,
-        `declares ${field} (${thirdParty.join(", ")}) - a published package depends on @solidora/* packages only`,
-      );
-    }
+  }
+  const optional = Object.keys(pkg.optionalDependencies ?? {});
+  if (optional.length > 0) {
+    fail(
+      pkg.name,
+      `declares optionalDependencies (${optional.join(", ")}) - a published package has none`,
+    );
   }
 }
 
@@ -401,7 +406,7 @@ function main(): void {
       pkgs.push(pkg);
 
       checkReleaseMetadata(dir, pkg, manifest);
-      checkFirstPartyDependenciesOnly(pkg);
+      checkDependencies(pkg);
       checkLicense(absolute, pkg, rootLicense);
 
       if (!existsSync(join(absolute, "dist"))) {
