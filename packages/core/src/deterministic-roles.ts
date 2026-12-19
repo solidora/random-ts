@@ -1,3 +1,4 @@
+import type { ISequenceReader } from "@solidora/core";
 import { prepareRange } from "./range.ts";
 import type {
   IRandomEventDecider,
@@ -31,12 +32,12 @@ function assertDeclaredList(
   }
 }
 
-/** Returns the numbers from `next`. */
-export function deterministicGenerator(next: () => number): IRandomNumberGenerator {
+/** Returns the numbers from `reader`. */
+export function deterministicGenerator(reader: ISequenceReader<number>): IRandomNumberGenerator {
   return {
     generate(range: RandomRange): number {
       const prepared = prepareRange(range);
-      const value = next();
+      const value = reader.readNext();
       if (!prepared.admits(value)) {
         throw new RangeError(`The declared value ${value} is outside the range`);
       }
@@ -45,15 +46,15 @@ export function deterministicGenerator(next: () => number): IRandomNumberGenerat
   };
 }
 
-/** Returns the lists of numbers from `next`. */
+/** Returns the lists of numbers from `reader`. */
 export function deterministicManyGenerator(
-  next: () => readonly number[],
+  reader: ISequenceReader<readonly number[]>,
 ): IRandomManyNumberGenerator {
   return {
     generateMany(range: RandomManyRange): number[] {
       const request = readMany(range);
       const prepared = prepareRange(range);
-      const list = next();
+      const list = reader.readNext();
       assertDeclaredList(list, request, "values");
       for (const value of list) {
         if (!prepared.admits(value)) {
@@ -65,12 +66,12 @@ export function deterministicManyGenerator(
   };
 }
 
-/** Picks the values at the indexes from `next`. */
-export function deterministicPicker(next: () => number): IRandomPicker {
+/** Picks the values at the indexes from `reader`. */
+export function deterministicPicker(reader: ISequenceReader<number>): IRandomPicker {
   return {
     pick<T>(options: { from: readonly (T | IWeightedChoice<T>)[] }): T {
       const { values, chances } = readChoices(options.from);
-      const index = next();
+      const index = reader.readNext();
       if (index >= values.length) {
         throw new RangeError(`The declared index ${index} is past the ${values.length} values`);
       }
@@ -82,8 +83,10 @@ export function deterministicPicker(next: () => number): IRandomPicker {
   } as IRandomPicker;
 }
 
-/** Picks the values at each list of indexes from `next`. */
-export function deterministicManyPicker(next: () => readonly number[]): IRandomManyPicker {
+/** Picks the values at each list of indexes from `reader`. */
+export function deterministicManyPicker(
+  reader: ISequenceReader<readonly number[]>,
+): IRandomManyPicker {
   return {
     pickMany<T>(options: {
       from: readonly (T | IWeightedChoice<T>)[];
@@ -91,7 +94,7 @@ export function deterministicManyPicker(next: () => readonly number[]): IRandomM
       distinct?: boolean;
     }): T[] {
       const request = readMany(options);
-      const list = next();
+      const list = reader.readNext();
       if (Array.isArray(options.from) && options.from.length === 0 && request.count === 0) {
         assertDeclaredList(list, request, "indexes");
         return [];
@@ -111,12 +114,12 @@ export function deterministicManyPicker(next: () => readonly number[]): IRandomM
   } as IRandomManyPicker;
 }
 
-/** Shuffles into the orders from `next`: `shuffle` and `toShuffled` consume the same orders. */
-export function deterministicShuffler(next: () => readonly number[]): IRandomShuffler {
+/** Shuffles into the orders from `reader`: `shuffle` and `toShuffled` consume the same orders. */
+export function deterministicShuffler(reader: ISequenceReader<readonly number[]>): IRandomShuffler {
   const toShuffled = <T>(options: { from: readonly T[] }): T[] => {
     const { from } = options;
     assertArray(from);
-    const order = next();
+    const order = reader.readNext();
     if (order.length !== from.length) {
       throw new RangeError(`The declared order has ${order.length} items, not ${from.length}`);
     }
@@ -130,12 +133,12 @@ export function deterministicShuffler(next: () => readonly number[]): IRandomShu
   };
 }
 
-/** Answers with the outcomes from `next`. */
-export function deterministicEventDecider(next: () => boolean): IRandomEventDecider {
+/** Answers with the outcomes from `reader`. */
+export function deterministicEventDecider(reader: ISequenceReader<boolean>): IRandomEventDecider {
   return {
     happens(likelihood: Likelihood): boolean {
       const { impossible, certain } = readLikelihood(likelihood);
-      const outcome = next();
+      const outcome = reader.readNext();
       if (outcome ? impossible : certain) {
         throw new RangeError(`The declared outcome ${outcome} cannot happen with this likelihood`);
       }

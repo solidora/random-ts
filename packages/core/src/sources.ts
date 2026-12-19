@@ -36,41 +36,6 @@ export function uint32Source(next: () => number): IRandomSource {
   };
 }
 
-/** What a sequence does once each of its values was returned. */
-export type SequenceEnd = "throw" | "cycle" | "repeatLast";
-
-/** Options of a declared sequence. */
-export interface ISequenceOptions {
-  /**
-   * What happens after the last value: `"throw"` (default) throws a `RangeError`, `"cycle"`
-   * starts again from the first value, `"repeatLast"` returns the last value forever.
-   */
-  readonly whenExhausted?: SequenceEnd;
-}
-
-/**
- * Returns `values` one call at a time, then ends as `whenExhausted` says.
- * @throws {RangeError} On a call past the last value when `whenExhausted` is `"throw"`.
- */
-export function sequence<T>(
-  values: readonly T[],
-  whenExhausted: SequenceEnd,
-  what: string,
-): () => T {
-  let index = 0;
-  return () => {
-    if (index < values.length) return values[index++];
-    if (whenExhausted === "cycle") {
-      index = 1;
-      return values[0];
-    }
-    if (whenExhausted === "repeatLast") return values[values.length - 1];
-    throw new RangeError(
-      `The ${what} sequence has no value left after ${values.length} calls; pass { whenExhausted: "cycle" } or { whenExhausted: "repeatLast" } to keep going`,
-    );
-  };
-}
-
 /** How many words the system source fetches per `crypto.getRandomValues` call. */
 const SYSTEM_POOL_WORDS = 256;
 

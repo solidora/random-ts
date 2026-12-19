@@ -35,5 +35,3 @@ vp install
 
 Before pushing, run `vp run ready`. Commit scopes are the package folder names, e.g.
 `feat(core): ...`.
-
-`@solidora/random` has zero runtime dependencies; don't add one without a strong reason.

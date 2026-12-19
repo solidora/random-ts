@@ -13,7 +13,8 @@
 //      against an allowlist, so
 //      nothing outside dist/, README.md, LICENSE and package.json can be
 //      published, and the LICENSE is there;
-//   2. extracts the tarballs into a staging node_modules;
+//   2. installs the packages' runtime dependencies from the registry, as a consumer gets them,
+//      and extracts the tarballs into the same staging node_modules;
 //   3. imports and requires every subpath in each package's `exports` from
 //      that staging tree, and checks `require` got the CJS build rather than
 //      Node's require(esm) fallback;
@@ -27,14 +28,22 @@
 //   6. once released, the manifest version and the package.json and
 //      deno.json versions agree;
 //   7. a publishable package isn't marked private;
-//   8. no publishable package declares runtime dependencies;
+//   8. a publishable package's only possible runtime dependency is @solidora/core;
 //   9. each package's LICENSE is byte-identical to the repository's.
 //
 // Needs `vp run build` to have run first.
 // Run it with: vp run verify-packages [--tarballs <dir>]
 
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, join, resolve } from "node:path";
 
@@ -174,19 +183,28 @@ function checkReleaseMetadata(
   }
 }
 
+/** The one runtime dependency a published package may declare. */
+const ALLOWED_DEPENDENCY = "@solidora/core";
+
 /**
- * A published package installs nothing of its own, so no dependency of this repository
- * reaches a consumer. The report-only `bun audit` in CI rests on it.
+ * A published package depends on @solidora/core at most, which installs nothing itself. So no
+ * third-party dependency of this repository reaches a consumer. The report-only `bun audit` in
+ * CI rests on it.
  */
-function checkNoRuntimeDependencies(pkg: PackageJson): void {
-  for (const field of ["dependencies", "optionalDependencies"] as const) {
-    const declared = Object.keys(pkg[field] ?? {});
-    if (declared.length > 0) {
-      fail(
-        pkg.name,
-        `declares ${field} (${declared.join(", ")}) - a published package has zero runtime dependencies`,
-      );
-    }
+function checkDependencies(pkg: PackageJson): void {
+  const others = Object.keys(pkg.dependencies ?? {}).filter((name) => name !== ALLOWED_DEPENDENCY);
+  if (others.length > 0) {
+    fail(
+      pkg.name,
+      `declares dependencies (${others.join(", ")}) - a published package may only depend on ${ALLOWED_DEPENDENCY}`,
+    );
+  }
+  const optional = Object.keys(pkg.optionalDependencies ?? {});
+  if (optional.length > 0) {
+    fail(
+      pkg.name,
+      `declares optionalDependencies (${optional.join(", ")}) - a published package has none`,
+    );
   }
 }
 
@@ -340,6 +358,28 @@ function checkImport(
   }
 }
 
+/**
+ * Installs the registry dependencies of `dirs` into `staging`, as a consumer's install would.
+ * It runs before the tarballs are extracted: npm prunes what its package.json does not list.
+ */
+function installDependencies(dirs: string[], staging: string): void {
+  const own = new Set(dirs.map((dir) => readPackageJson(resolve(ROOT, dir)).name));
+  const dependencies: Record<string, string> = {};
+  for (const dir of dirs) {
+    for (const [name, range] of Object.entries(
+      readPackageJson(resolve(ROOT, dir)).dependencies ?? {},
+    )) {
+      if (!own.has(name)) dependencies[name] = range;
+    }
+  }
+  if (Object.keys(dependencies).length === 0) return;
+  writeFileSync(join(staging, "package.json"), JSON.stringify({ private: true, dependencies }));
+  execFileSync("npm", ["install", "--no-audit", "--no-fund", "--loglevel=error"], {
+    cwd: staging,
+    stdio: ["ignore", "ignore", "inherit"],
+  });
+}
+
 function main(): void {
   const staging = mkdtempSync(join(tmpdir(), "random-ts-verify-"));
   const stagingModules = join(staging, "node_modules");
@@ -352,6 +392,10 @@ function main(): void {
     const pkgs: PackageJson[] = [];
 
     checkReleaseConfig(dirs, manifest);
+    installDependencies(
+      dirs.filter((dir) => existsSync(join(ROOT, dir, "package.json"))),
+      staging,
+    );
 
     for (const dir of dirs) {
       const absolute = resolve(ROOT, dir);
@@ -362,7 +406,7 @@ function main(): void {
       pkgs.push(pkg);
 
       checkReleaseMetadata(dir, pkg, manifest);
-      checkNoRuntimeDependencies(pkg);
+      checkDependencies(pkg);
       checkLicense(absolute, pkg, rootLicense);
 
       if (!existsSync(join(absolute, "dist"))) {

@@ -1,3 +1,5 @@
+import { createSequenceReader, declareSequence } from "@solidora/core";
+import type { ISequenceDeclaration, ISequenceOptions, ISequenceReader } from "@solidora/core";
 import { sfc32PseudoRandomAlgorithm, seedToUint32 } from "./pseudo-random-algorithms.ts";
 import { RandomProvider, seeded } from "./random-provider.ts";
 import {
@@ -8,8 +10,7 @@ import {
   deterministicPicker,
   deterministicShuffler,
 } from "./deterministic-roles.ts";
-import { sequence, uint32Source } from "./sources.ts";
-import type { ISequenceOptions, SequenceEnd } from "./sources.ts";
+import { uint32Source } from "./sources.ts";
 import type {
   IRandomEventDecider,
   IRandomManyNumberGenerator,
@@ -137,8 +138,6 @@ export interface IDeterministicRandomProviderBuilder {
   asSeeded(): ISeededRandomProviderBuilder;
 }
 
-const sequenceEnds: readonly SequenceEnd[] = ["throw", "cycle", "repeatLast"];
-
 /** The name of each role, as errors spell it. */
 const roleNames = {
   numbers: "generated value",
@@ -186,78 +185,43 @@ function assertOutcome(outcome: boolean): void {
   if (typeof outcome !== "boolean") throw new TypeError("Outcomes must be booleans");
 }
 
-/** The declared values of one role, and what happens after the last one. */
-interface IDeclared<T> {
-  readonly values: readonly T[];
-  readonly whenExhausted: SequenceEnd;
-}
+/** A fixed value: one value, returned on every call. */
+const fixedValue = <T>(roleName: string, value: T): ISequenceDeclaration<T> =>
+  declareSequence(roleName, [value], { whenExhausted: "repeatLast" });
 
-const fixedValue = <T>(value: T): IDeclared<T> => ({
-  values: [value],
-  whenExhausted: "repeatLast",
-});
-
-/** @throws {TypeError} If `whenExhausted` is not a sequence end. */
-function readSequenceEnd(what: string, options: ISequenceOptions | undefined): SequenceEnd {
-  const whenExhausted = options?.whenExhausted ?? "throw";
-  if (!sequenceEnds.includes(whenExhausted)) {
-    throw new TypeError(
-      `The ${what} sequence option whenExhausted must be "throw", "cycle" or "repeatLast", not ${String(whenExhausted)}`,
-    );
-  }
-  return whenExhausted;
-}
-
-/**
- * @throws {TypeError} If `whenExhausted` is not a sequence end.
- * @throws {RangeError} If the sequence is empty and does not end with `"throw"`.
- */
-function sequenceOf<T>(
-  what: string,
-  values: readonly T[],
-  options: ISequenceOptions | undefined,
-): IDeclared<T> {
-  const whenExhausted = readSequenceEnd(what, options);
-  if (values.length === 0 && whenExhausted !== "throw") {
-    throw new RangeError(`An empty ${what} sequence can't use whenExhausted "${whenExhausted}"`);
-  }
-  return { values, whenExhausted };
-}
-
-/** Builds a role from its validated sequence, or nothing when the role was not declared. */
+/** Builds a role from its declared sequence, or nothing when the role was not declared. */
 function role<T, R>(
-  what: string,
-  declared: IDeclared<T> | undefined,
+  roleName: string,
+  declared: ISequenceDeclaration<T> | undefined,
   check: (value: T) => void,
-  build: (next: () => T) => R,
+  build: (reader: ISequenceReader<T>) => R,
 ): R | undefined {
   if (declared === undefined) return undefined;
-  const { values, whenExhausted } = declared;
-  values.forEach(check);
-  return build(sequence(values, whenExhausted, what));
+  declared.values.forEach(check);
+  return build(createSequenceReader(roleName, declared));
 }
 
 /** Holds each role's declared values, then builds a provider with exactly those roles. */
 class ArrangedRandomProviderBuilder {
-  #numbers: IDeclared<number> | undefined;
-  #numberLists: IDeclared<readonly number[]> | undefined;
-  #indexes: IDeclared<number> | undefined;
-  #indexLists: IDeclared<readonly number[]> | undefined;
-  #outcomes: IDeclared<boolean> | undefined;
-  #orders: IDeclared<readonly number[]> | undefined;
+  #numbers: ISequenceDeclaration<number> | undefined;
+  #numberLists: ISequenceDeclaration<readonly number[]> | undefined;
+  #indexes: ISequenceDeclaration<number> | undefined;
+  #indexLists: ISequenceDeclaration<readonly number[]> | undefined;
+  #outcomes: ISequenceDeclaration<boolean> | undefined;
+  #orders: ISequenceDeclaration<readonly number[]> | undefined;
 
   withFixedGeneratedValue(value: number): this {
-    this.#numbers = fixedValue(value);
+    this.#numbers = fixedValue(roleNames.numbers, value);
     return this;
   }
 
   withGeneratedValueSequence(values: readonly number[], options?: ISequenceOptions): this {
-    this.#numbers = sequenceOf(roleNames.numbers, [...values], options);
+    this.#numbers = declareSequence(roleNames.numbers, values, options);
     return this;
   }
 
   withFixedManyGeneratedValues(values: readonly number[]): this {
-    this.#numberLists = fixedValue(copyLists([values])[0]);
+    this.#numberLists = fixedValue(roleNames.numberLists, copyLists([values])[0]);
     return this;
   }
 
@@ -265,22 +229,22 @@ class ArrangedRandomProviderBuilder {
     lists: readonly (readonly number[])[],
     options?: ISequenceOptions,
   ): this {
-    this.#numberLists = sequenceOf(roleNames.numberLists, copyLists(lists), options);
+    this.#numberLists = declareSequence(roleNames.numberLists, copyLists(lists), options);
     return this;
   }
 
   withFixedPickedIndex(index: number): this {
-    this.#indexes = fixedValue(index);
+    this.#indexes = fixedValue(roleNames.indexes, index);
     return this;
   }
 
   withPickedIndexSequence(indexes: readonly number[], options?: ISequenceOptions): this {
-    this.#indexes = sequenceOf(roleNames.indexes, [...indexes], options);
+    this.#indexes = declareSequence(roleNames.indexes, indexes, options);
     return this;
   }
 
   withFixedManyPickedIndexes(indexes: readonly number[]): this {
-    this.#indexLists = fixedValue(copyLists([indexes])[0]);
+    this.#indexLists = fixedValue(roleNames.indexLists, copyLists([indexes])[0]);
     return this;
   }
 
@@ -288,22 +252,22 @@ class ArrangedRandomProviderBuilder {
     lists: readonly (readonly number[])[],
     options?: ISequenceOptions,
   ): this {
-    this.#indexLists = sequenceOf(roleNames.indexLists, copyLists(lists), options);
+    this.#indexLists = declareSequence(roleNames.indexLists, copyLists(lists), options);
     return this;
   }
 
   withFixedHappensOutcome(outcome: boolean): this {
-    this.#outcomes = fixedValue(outcome);
+    this.#outcomes = fixedValue(roleNames.outcomes, outcome);
     return this;
   }
 
   withHappensOutcomeSequence(outcomes: readonly boolean[], options?: ISequenceOptions): this {
-    this.#outcomes = sequenceOf(roleNames.outcomes, [...outcomes], options);
+    this.#outcomes = declareSequence(roleNames.outcomes, outcomes, options);
     return this;
   }
 
   withFixedShuffleOrder(order: readonly number[]): this {
-    this.#orders = fixedValue(order);
+    this.#orders = fixedValue(roleNames.orders, order);
     return this;
   }
 
@@ -311,7 +275,7 @@ class ArrangedRandomProviderBuilder {
     orders: readonly (readonly number[])[],
     options?: ISequenceOptions,
   ): this {
-    this.#orders = sequenceOf(roleNames.orders, [...orders], options);
+    this.#orders = declareSequence(roleNames.orders, orders, options);
     return this;
   }
 
