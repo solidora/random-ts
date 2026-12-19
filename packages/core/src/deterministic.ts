@@ -12,7 +12,7 @@ export type {
   IDeterministicRandomProviderBuilder,
   ISeededRandomProviderBuilder,
 } from "./deterministic-builder.ts";
-export type { ISequenceOptions, SequenceEnd } from "./sources.ts";
+export type { ISequenceOptions, SequenceExhaustionBehavior } from "@solidora/core";
 export type {
   IRandomEventDecider,
   IRandomManyNumberGenerator,

@@ -1,7 +1,14 @@
 import { describe, expect, test } from "vite-plus/test";
-import { sequence, uint32Source } from "../src/sources.ts";
+import { createSequenceReader, declareSequence } from "@solidora/core";
+import { uint32Source } from "../src/sources.ts";
 
-const words = (values: number[]) => sequence(values, "repeatLast", "word");
+const words = (values: number[]) => {
+  const reader = createSequenceReader(
+    "word",
+    declareSequence("word", values, { whenExhausted: "repeatLast" }),
+  );
+  return () => reader.readNext();
+};
 
 describe("uit32Source", () => {
   test("rejects words past the last multiple of count, so modulo has no bias", () => {

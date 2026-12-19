@@ -1,5 +1,6 @@
 {
   "$schema": "./node_modules/fallow/schema.json",
+  "ignoreDependencies": ["@solidora/core"],
   "health": {
     "maxCrap": 6,
     "thresholdOverrides": [
