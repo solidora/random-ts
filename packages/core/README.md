@@ -4,12 +4,11 @@
 [![jsr](https://img.shields.io/jsr/v/@solidora/random?cacheSeconds=43200)](https://jsr.io/@solidora/random)
 [![check](https://github.com/solidora/random-ts/actions/workflows/push.yml/badge.svg)](https://github.com/solidora/random-ts/actions/workflows/push.yml)
 [![codecov](https://codecov.io/gh/solidora/random-ts/graph/badge.svg)](https://codecov.io/gh/solidora/random-ts)
-[![dependencies](https://img.shields.io/badge/dependencies-0-brightgreen?cacheSeconds=43200)](https://www.npmjs.com/package/@solidora/random?activeTab=dependencies)
 [![license](https://img.shields.io/npm/l/@solidora/random?cacheSeconds=43200)](https://github.com/solidora/random-ts/blob/main/LICENSE)
 
 `@solidora/random` makes randomness an injectable dependency. Code that draws a number, picks an item, shuffles a list or rolls for an event receives a provider instead of calling `Math.random()`. Random or Pseudo-random in production. Deterministic in tests.
 
-Zero runtime dependencies, ESM and CommonJS, tree-shakable, for Node, browsers, Deno and Bun.
+ESM and CommonJS, tree-shakable, for Node, browsers, Deno and Bun.
 
 **`@solidora/random` is still in a PRE-MAJOR version and subject to BREAKING CHANGES; use it with caution!**
 
