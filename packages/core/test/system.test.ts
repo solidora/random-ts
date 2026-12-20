@@ -3,7 +3,7 @@ import { createRandomProvider } from "../src/index.ts";
 import { describeRandomProviderContract } from "./contract.ts";
 import { expectUniform } from "./statistics.ts";
 
-describeRandomProviderContract("System provider", () => createRandomProvider().create());
+describeRandomProviderContract("System provider", () => createRandomProvider().asNative().create());
 
 describe("System provider", () => {
   afterEach(() => {
@@ -15,7 +15,7 @@ describe("System provider", () => {
     const getRandomValues = vi.fn();
     vi.stubGlobal("crypto", { getRandomValues });
     vi.spyOn(Math, "random").mockReturnValue(0.75);
-    const provider = createRandomProvider().create();
+    const provider = createRandomProvider().asNative().create();
     expect(provider.generate({ atLeast: 0, below: 2 ** 32, as: "whole" })).toBe(0.75 * 2 ** 32);
     expect(Math.random).toHaveBeenCalledOnce();
     expect(getRandomValues).not.toHaveBeenCalled();
@@ -23,12 +23,12 @@ describe("System provider", () => {
 
   test("turns the largest Math.random value into the largest word", () => {
     vi.spyOn(Math, "random").mockReturnValue(1 - Number.EPSILON / 2);
-    const provider = createRandomProvider().create();
+    const provider = createRandomProvider().asNative().create();
     expect(provider.generate({ atLeast: 0, below: 2 ** 32, as: "whole" })).toBe(2 ** 32 - 1);
   });
 
   describe("draws evenly", () => {
-    const provider = createRandomProvider().create();
+    const provider = createRandomProvider().asNative().create();
 
     test("whole numbers", () => {
       expectUniform(() => provider.generate({ atLeast: 0, atMost: 9, as: "whole" }), 10);
@@ -113,13 +113,18 @@ describe("System provider", () => {
   });
 });
 
-const webCryptoBytes = {
-  generateBytes: ({ length }: { length: number }) =>
-    globalThis.crypto.getRandomValues(new Uint8Array(length)),
-};
+type GenerateBytes = (options: { length: number }) => Uint8Array;
+
+/** A native secure source, as `@solidora/cryptography` marks its native `secureRandomness`. */
+const secure = (generateBytes: GenerateBytes) =>
+  ({ generateBytes, "solidora.secureSource": true }) as const;
+
+const webCryptoBytes = secure(({ length }) =>
+  globalThis.crypto.getRandomValues(new Uint8Array(length)),
+);
 
 describeRandomProviderContract("Secure provider", () =>
-  createRandomProvider().asSecure(webCryptoBytes).create(),
+  createRandomProvider().asNative({ secureSource: webCryptoBytes }).create(),
 );
 
 describe("Secure provider", () => {
@@ -130,7 +135,9 @@ describe("Secure provider", () => {
   test("draws from the given source, never from Math.random", () => {
     const generateBytes = vi.fn(({ length }: { length: number }) => new Uint8Array(length));
     vi.spyOn(Math, "random");
-    const provider = createRandomProvider().asSecure({ generateBytes }).create();
+    const provider = createRandomProvider()
+      .asNative({ secureSource: secure(generateBytes) })
+      .create();
     expect(provider.generate({ atLeast: 0, below: 4, as: "whole" })).toBe(0);
     expect(generateBytes).toHaveBeenCalledOnce();
     expect(Math.random).not.toHaveBeenCalled();
@@ -144,7 +151,7 @@ describe("Secure provider", () => {
       return new Uint8Array(words.buffer);
     });
     const words = createRandomProvider()
-      .asSecure({ generateBytes })
+      .asNative({ secureSource: secure(generateBytes) })
       .create()
       .generateMany({ atLeast: 0, atMost: 2 ** 32 - 1, as: "whole", count: 257 });
     expect(words).toEqual(Array.from({ length: 257 }, (_, i) => i));
@@ -156,7 +163,7 @@ describe("Secure provider", () => {
     const backing = new Uint8Array(1025);
     backing.fill(0xff, 1);
     const provider = createRandomProvider()
-      .asSecure({ generateBytes: () => backing.subarray(1) })
+      .asNative({ secureSource: secure(() => backing.subarray(1)) })
       .create();
     expect(provider.generate({ atLeast: 0, below: 2 ** 32, as: "whole" })).toBe(2 ** 32 - 1);
   });
@@ -165,29 +172,50 @@ describe("Secure provider", () => {
     ["too few bytes", ({ length }: { length: number }) => new Uint8Array(length - 1)],
     ["nothing", () => undefined as unknown as Uint8Array],
   ])("throws when the source returns %s", (_, generateBytes) => {
-    const provider = createRandomProvider().asSecure({ generateBytes }).create();
+    const provider = createRandomProvider()
+      .asNative({ secureSource: secure(generateBytes) })
+      .create();
     expect(() => provider.generate({ atLeast: 0, below: 4, as: "whole" })).toThrow(
       new TypeError("The secure source must return a Uint8Array of the 1024 bytes asked for"),
     );
   });
 
-  test.each([undefined, null, {}, { generateBytes: 1 }])("refuses %o as a source", (bytes) => {
+  const deterministicLike = {
+    generateBytes: ({ length }: { length: number }) => new Uint8Array(length),
+  };
+  test.each([
+    ["a source without the mark, like deterministic bytes", { secureSource: deterministicLike }],
+    [
+      "a mark other than true",
+      { secureSource: { ...deterministicLike, "solidora.secureSource": "yes" } },
+    ],
+    ["a marked object that can't draw bytes", { secureSource: { "solidora.secureSource": true } }],
+    ["no source", { secureSource: undefined }],
+    ["null options", null],
+    ["empty options", {}],
+  ])("refuses %s", (_, options) => {
     expect(() =>
-      createRandomProvider().asSecure(bytes as unknown as typeof webCryptoBytes),
-    ).toThrow(new TypeError("asSecure() needs a source with a generateBytes({ length }) method"));
+      createRandomProvider().asNative(
+        options as unknown as { secureSource: typeof webCryptoBytes },
+      ),
+    ).toThrow(
+      new TypeError(
+        "asNative() needs a native secure source, such as the secureRandomness of a native @solidora/cryptography provider; a deterministic source is refused",
+      ),
+    );
   });
 
   test("builds a new pool for each provider", () => {
     let calls = 0;
-    const builder = createRandomProvider().asSecure({
-      generateBytes: ({ length }) => new Uint8Array(length).fill(calls++),
+    const builder = createRandomProvider().asNative({
+      secureSource: secure(({ length }) => new Uint8Array(length).fill(calls++)),
     });
     builder.create().generate({ atLeast: 0, below: 4, as: "whole" });
     expect(builder.create().generate({ atLeast: 0, below: 256, as: "whole" })).toBe(1);
   });
 
   test("draws evenly", () => {
-    const provider = createRandomProvider().asSecure(webCryptoBytes).create();
+    const provider = createRandomProvider().asNative({ secureSource: webCryptoBytes }).create();
     expectUniform(() => provider.generate({ atLeast: 0, atMost: 9, as: "whole" }), 10);
   });
 });

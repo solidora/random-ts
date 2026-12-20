@@ -1,9 +1,14 @@
-/** System random provider: draws from `Math.random`, or from a cryptographically secure source
- * given to `asSecure()`.
+/** Native random providers: draw from `Math.random`, or from a native cryptographically secure
+ * source with `asNative({ secureSource })`.
  * @module */
 export { createRandomProvider } from "./system-builder.ts";
-export type { IRandomProviderBuilder, ISecureRandomProviderBuilder } from "./system-builder.ts";
-export type { ISecureRandomByteGenerator } from "./sources.ts";
+export type {
+  INativeRandomProviderBuilder,
+  INativeSecureOptions,
+  IRandomProviderBuilder,
+  ISecureRandomProviderBuilder,
+} from "./system-builder.ts";
+export type { ISecureRandomByteGenerator, ISecureRandomSource } from "./sources.ts";
 export type {
   IRandomEventDecider,
   IRandomManyNumberGenerator,
