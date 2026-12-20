@@ -18,6 +18,10 @@ Swap in fixed, sequential or seeded providers when you need the same determinist
 
 See [packages/core](./packages/core) for the API and details.
 
+## Compatibility
+
+[See compatibility](https://solidora.github.io/typescript/#compatibility)
+
 ## License
 
 [MIT](https://github.com/solidora/random-ts/blob/main/LICENSE)
