@@ -14,7 +14,7 @@ import {
 
 // These tests run in the type checker (`vp check`): each @ts-expect-error must stay an error.
 test("generate needs exactly one lower bound, one upper bound and `as`", () => {
-  const provider = createSystem().create();
+  const provider = createSystem().asNative().create();
   provider.generate({ atLeast: 1, atMost: 6, as: "whole" });
   provider.generate({ above: 0, below: 1, as: "fractional" });
   // @ts-expect-error `as` is required
@@ -26,13 +26,13 @@ test("generate needs exactly one lower bound, one upper bound and `as`", () => {
 });
 
 test("pick returns the value type, weighted or not", () => {
-  const provider = createSystem().create();
+  const provider = createSystem().asNative().create();
   expectTypeOf(provider.pick({ from: ["a", "b"] })).toEqualTypeOf<string>();
   expectTypeOf(provider.pick({ from: [{ value: 1, chances: 2 }] })).toEqualTypeOf<number>();
 });
 
 test("shuffle cannot reorder a readonly array, toShuffled can copy it", () => {
-  const provider = createSystem().create();
+  const provider = createSystem().asNative().create();
   const readonlyItems: readonly number[] = [1, 2];
   expectTypeOf(provider.toShuffled({ from: readonlyItems })).toEqualTypeOf<number[]>();
   expectTypeOf(provider.shuffle({ from: [1, 2] })).toEqualTypeOf<void>();
@@ -41,7 +41,7 @@ test("shuffle cannot reorder a readonly array, toShuffled can copy it", () => {
 });
 
 test("generateMany and pickMany return arrays of the value type", () => {
-  const provider = createSystem().create();
+  const provider = createSystem().asNative().create();
   expectTypeOf(
     provider.generateMany({ count: 2, atLeast: 1, atMost: 6, as: "whole", distinct: true }),
   ).toEqualTypeOf<number[]>();
@@ -56,13 +56,13 @@ test("generateMany and pickMany return arrays of the value type", () => {
 });
 
 test("happens takes chances and outOf, or probability, not both", () => {
-  const provider = createSystem().create();
+  const provider = createSystem().asNative().create();
   // @ts-expect-error both forms
   expect(() => provider.happens({ chances: 1, outOf: 2, probability: 0.5 }));
 });
 
 test("builders return the provider type their configuration calls for", () => {
-  expectTypeOf(createSystem().create()).toEqualTypeOf<IRandomProvider>();
+  expectTypeOf(createSystem().asNative().create()).toEqualTypeOf<IRandomProvider>();
   expectTypeOf(createRandomProvider().asSeeded().create()).toEqualTypeOf<ISeededRandomProvider>();
   expectTypeOf(
     createRandomProvider().asSeeded().withSeed(1).create(),
@@ -122,14 +122,29 @@ test("arranged providers have exactly the declared roles", () => {
   expect(() => createRandomProvider().asFixed);
 });
 
-test("only asSecure() builds an ISecureRandomProvider", () => {
-  const bytes = { generateBytes: ({ length }: { length: number }) => new Uint8Array(length) };
-  const secure = createSystem().asSecure(bytes).create();
+test("only asNative({ secureSource }) builds an ISecureRandomProvider", () => {
+  const generateBytes = ({ length }: { length: number }) => new Uint8Array(length);
+  const secureSource = { generateBytes, "solidora.secureSource": true } as const;
+  const secure = createSystem().asNative({ secureSource }).create();
   expectTypeOf(secure).toExtend<IRandomProvider>();
+  expectTypeOf(createSystem().asNative().create()).toEqualTypeOf<IRandomProvider>();
   const needsSecure = (random: ISecureRandomProvider): ISecureRandomProvider => random;
   expect(needsSecure(secure)).toBe(secure);
   // @ts-expect-error a Math.random provider is not secure
-  expect(needsSecure(createSystem().create()));
+  expect(needsSecure(createSystem().asNative().create()));
   // @ts-expect-error a seeded provider is not secure
   expect(needsSecure(createRandomProvider().asSeeded().create()));
+});
+
+test("asNative refuses an unmarked source, such as deterministic bytes", () => {
+  const deterministicBytes = {
+    generateBytes: ({ length }: { length: number }) => new Uint8Array(length),
+  };
+  // @ts-expect-error the source lacks the native secure source mark
+  expect(() => createSystem().asNative({ secureSource: deterministicBytes })).toThrow(TypeError);
+});
+
+test("the native builder needs a mode before create()", () => {
+  // @ts-expect-error pick asNative() first
+  expect(() => createSystem().create());
 });

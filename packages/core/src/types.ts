@@ -149,7 +149,7 @@ declare const secureSource: unique symbol;
 
 /**
  * A provider drawing from a cryptographically secure source, built only by
- * `createRandomProvider().asSecure(bytes).create()`. Accept this type where randomness must not
+ * `createRandomProvider().asNative({ secureSource }).create()`. Accept this type where randomness must not
  * be guessable (tokens, identifiers, keys); a plain `IRandomProvider` doesn't fit it.
  */
 export interface ISecureRandomProvider extends IRandomProvider {
