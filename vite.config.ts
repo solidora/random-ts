@@ -26,6 +26,11 @@ export default defineConfig({
         command: "vp check && vp run -r check",
         cache: { input: [{ auto: true }, "!coverage/**"] },
       },
+      // Uncached: the check itself comes from solidora/_workflows, which no cache input tracks.
+      "verify-packages": {
+        command: "node scripts/verify-packages.ts --allow-dependency @solidora/core",
+        cache: false,
+      },
       mutation: {
         command: "fallow mutation packages/core/src --format json -o reports/mutation/fallow.json",
         cache: false,
