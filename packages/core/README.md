@@ -48,7 +48,7 @@ class LootTable {
   }
 }
 
-const loot = new LootTable(createRandomProvider().create());
+const loot = new LootTable(createRandomProvider().asNative().create());
 ```
 
 ```ts
@@ -162,7 +162,7 @@ class Board {
   }
 }
 
-const random = createRandomProvider().create();
+const random = createRandomProvider().asNative().create();
 const board = new Board(() => random.generate({ atLeast: 1, atMost: 6, as: "whole" }));
 
 // In a test:
@@ -189,21 +189,23 @@ expect(board.move(10)).toBe(14);
 
 ## Secure randomness
 
-`createRandomProvider().create()` draws from `Math.random`: fast and fine for games, jitter or sampling, but guessable. Where values must not be guessed, such as tokens, identifiers or keys, build the provider with `asSecure()` and a cryptographically secure byte source. The `secureRandomness` of a [`@solidora/cryptography`](https://jsr.io/@solidora/cryptography) provider is one:
+`createRandomProvider().asNative().create()` draws from `Math.random`: fast and fine for games, jitter or sampling, but guessable. Where values must not be guessed, such as tokens, identifiers or keys, pass a native secure source to `asNative()`. The `secureRandomness` of a native [`@solidora/cryptography`](https://jsr.io/@solidora/cryptography) provider is one:
 
 ```ts
 import { createCryptographyProvider } from "@solidora/cryptography";
 import { createRandomProvider, type ISecureRandomProvider } from "@solidora/random";
 
-const cryptography = createCryptographyProvider().create();
-const random = createRandomProvider().asSecure(cryptography.secureRandomness).create();
+const cryptography = createCryptographyProvider().asNative().create();
+const random = createRandomProvider()
+  .asNative({ secureSource: cryptography.secureRandomness })
+  .create();
 
 class InviteCodes {
   constructor(private readonly random: ISecureRandomProvider) {}
 }
 ```
 
-Any object with a `generateBytes({ length })` method returning a `Uint8Array` fits, for example `{ generateBytes: ({ length }) => crypto.getRandomValues(new Uint8Array(length)) }`. The provider reads 1024 bytes at a time and is only as secure as its source. A secure provider has every method of `IRandomProvider`, and only `asSecure()` builds an `ISecureRandomProvider`: code that asks for one rejects a `Math.random` or seeded provider at compile time.
+A deterministic cryptography provider's `secureRandomness` returns declared bytes, so `asNative()` refuses it: it fails to compile, and throws a `TypeError` at runtime. The provider reads 1024 bytes at a time. It has every method of `IRandomProvider`, and only `asNative({ secureSource })` builds an `ISecureRandomProvider`: code that asks for one rejects a `Math.random` or seeded provider at compile time.
 
 ## Deterministic providers
 

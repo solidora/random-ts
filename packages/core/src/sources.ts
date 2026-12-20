@@ -42,6 +42,22 @@ export interface ISecureRandomByteGenerator {
   generateBytes(options: { length: number }): Uint8Array;
 }
 
+/**
+ * A native cryptographically secure byte source, such as the `secureRandomness` of a native
+ * `@solidora/cryptography` provider. Its deterministic counterpart returns declared bytes and
+ * doesn't carry the mark, so it can't be passed where a secure source is required.
+ */
+export interface ISecureRandomSource extends ISecureRandomByteGenerator {
+  /** `true`: marks a native secure source. Never set it on a source that isn't one. */
+  readonly "solidora.secureSource": true;
+}
+
+/** Tells whether `value` is a native secure source: it carries the mark and can draw bytes. */
+export function isSecureRandomSource(value: unknown): value is ISecureRandomSource {
+  const source = value as Partial<ISecureRandomSource> | null | undefined;
+  return source?.["solidora.secureSource"] === true && typeof source.generateBytes === "function";
+}
+
 /** How many words the secure source fetches per `generateBytes` call. */
 const SECURE_POOL_WORDS = 256;
 const SECURE_POOL_BYTES = SECURE_POOL_WORDS * 4;
