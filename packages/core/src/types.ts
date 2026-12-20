@@ -144,3 +144,15 @@ export interface ISeededRandom {
 
 /** A provider drawing from a seeded algorithm: the same seed gives the same values. */
 export interface ISeededRandomProvider extends IRandomProvider, ISeededRandom {}
+
+declare const secureSource: unique symbol;
+
+/**
+ * A provider drawing from a cryptographically secure source, built only by
+ * `createRandomProvider().asSecure(bytes).create()`. Accept this type where randomness must not
+ * be guessable (tokens, identifiers, keys); a plain `IRandomProvider` doesn't fit it.
+ */
+export interface ISecureRandomProvider extends IRandomProvider {
+  /** Type-only mark: never set at runtime. */
+  readonly [secureSource]: true;
+}

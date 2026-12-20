@@ -1,5 +1,5 @@
 import { expect, expectTypeOf, test } from "vite-plus/test";
-import { createRandomProvider as createSystem } from "../src/index.ts";
+import { createRandomProvider as createSystem, type ISecureRandomProvider } from "../src/index.ts";
 import {
   createRandomProvider,
   type IRandomEventDecider,
@@ -120,4 +120,16 @@ test("arranged providers have exactly the declared roles", () => {
   expect(() => arranged.withFixedGeneratedValue(1, { whenExhausted: "cycle" }));
   // @ts-expect-error asFixed and asSequential became asArranged
   expect(() => createRandomProvider().asFixed);
+});
+
+test("only asSecure() builds an ISecureRandomProvider", () => {
+  const bytes = { generateBytes: ({ length }: { length: number }) => new Uint8Array(length) };
+  const secure = createSystem().asSecure(bytes).create();
+  expectTypeOf(secure).toExtend<IRandomProvider>();
+  const needsSecure = (random: ISecureRandomProvider): ISecureRandomProvider => random;
+  expect(needsSecure(secure)).toBe(secure);
+  // @ts-expect-error a Math.random provider is not secure
+  expect(needsSecure(createSystem().create()));
+  // @ts-expect-error a seeded provider is not secure
+  expect(needsSecure(createRandomProvider().asSeeded().create()));
 });

@@ -13,7 +13,7 @@
   </a>
 </p>
 
-`@solidora/random` makes randomness an injectable dependency. Code that draws a number, picks an item, shuffles a list or rolls for an event receives a provider instead of calling `Math.random()`. Random or Pseudo-random in production. Deterministic in tests.
+`@solidora/random` makes randomness an injectable dependency. Code that draws a number, picks an item, shuffles a list or rolls for an event receives a provider instead of calling `Math.random()`. Random, secure or pseudo-random in production. Deterministic in tests.
 
 ESM and CommonJS, tree-shakable, for Node, browsers, Deno and Bun.
 
@@ -186,6 +186,24 @@ class Board {
 const board = new Board(createRandomProvider().asArranged().withFixedGeneratedValue(4).create());
 expect(board.move(10)).toBe(14);
 ```
+
+## Secure randomness
+
+`createRandomProvider().create()` draws from `Math.random`: fast and fine for games, jitter or sampling, but guessable. Where values must not be guessed, such as tokens, identifiers or keys, build the provider with `asSecure()` and a cryptographically secure byte source. The `secureRandomness` of a [`@solidora/cryptography`](https://jsr.io/@solidora/cryptography) provider is one:
+
+```ts
+import { createCryptographyProvider } from "@solidora/cryptography";
+import { createRandomProvider, type ISecureRandomProvider } from "@solidora/random";
+
+const cryptography = createCryptographyProvider().create();
+const random = createRandomProvider().asSecure(cryptography.secureRandomness).create();
+
+class InviteCodes {
+  constructor(private readonly random: ISecureRandomProvider) {}
+}
+```
+
+Any object with a `generateBytes({ length })` method returning a `Uint8Array` fits, for example `{ generateBytes: ({ length }) => crypto.getRandomValues(new Uint8Array(length)) }`. The provider reads 1024 bytes at a time and is only as secure as its source. A secure provider has every method of `IRandomProvider`, and only `asSecure()` builds an `ISecureRandomProvider`: code that asks for one rejects a `Math.random` or seeded provider at compile time.
 
 ## Deterministic providers
 

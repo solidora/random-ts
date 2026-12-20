@@ -11,35 +11,20 @@ describe("System provider", () => {
     vi.restoreAllMocks();
   });
 
-  test("draws from crypto.getRandomValues when the runtime has it", () => {
-    const getRandomValues = vi.fn((buffer: Uint32Array) => buffer.fill(2 ** 31));
+  test("draws from Math.random, never from crypto", () => {
+    const getRandomValues = vi.fn();
     vi.stubGlobal("crypto", { getRandomValues });
-    const provider = createRandomProvider().create();
-    expect(provider.generate({ atLeast: 0, below: 4, as: "whole" })).toBe(0);
-    expect(getRandomValues).toHaveBeenCalledOnce();
-  });
-
-  test("fills a pool of 256 words per crypto.getRandomValues call, in order", () => {
-    let filled = 0;
-    const getRandomValues = vi.fn((buffer: Uint32Array) => {
-      for (let i = 0; i < buffer.length; i++) buffer[i] = filled++;
-      return buffer;
-    });
-    vi.stubGlobal("crypto", { getRandomValues });
-    const words = createRandomProvider()
-      .create()
-      .generateMany({ atLeast: 0, atMost: 2 ** 32 - 1, as: "whole", count: 257 });
-    expect(words).toEqual(Array.from({ length: 257 }, (_, i) => i));
-    expect(getRandomValues).toHaveBeenCalledTimes(2);
-    expect(getRandomValues.mock.calls[0][0]).toHaveLength(256);
-  });
-
-  test("falls back to Math.random without crypto", () => {
-    vi.stubGlobal("crypto", undefined);
     vi.spyOn(Math, "random").mockReturnValue(0.75);
     const provider = createRandomProvider().create();
     expect(provider.generate({ atLeast: 0, below: 2 ** 32, as: "whole" })).toBe(0.75 * 2 ** 32);
     expect(Math.random).toHaveBeenCalledOnce();
+    expect(getRandomValues).not.toHaveBeenCalled();
+  });
+
+  test("turns the largest Math.random value into the largest word", () => {
+    vi.spyOn(Math, "random").mockReturnValue(1 - Number.EPSILON / 2);
+    const provider = createRandomProvider().create();
+    expect(provider.generate({ atLeast: 0, below: 2 ** 32, as: "whole" })).toBe(2 ** 32 - 1);
   });
 
   describe("draws evenly", () => {
@@ -125,5 +110,84 @@ describe("System provider", () => {
       for (let i = 0; i < 40_000; i++) hits += provider.happens({ chances: 3, outOf: 10 }) ? 1 : 0;
       expect(hits / 40_000).toBeCloseTo(0.3, 1);
     });
+  });
+});
+
+const webCryptoBytes = {
+  generateBytes: ({ length }: { length: number }) =>
+    globalThis.crypto.getRandomValues(new Uint8Array(length)),
+};
+
+describeRandomProviderContract("Secure provider", () =>
+  createRandomProvider().asSecure(webCryptoBytes).create(),
+);
+
+describe("Secure provider", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  test("draws from the given source, never from Math.random", () => {
+    const generateBytes = vi.fn(({ length }: { length: number }) => new Uint8Array(length));
+    vi.spyOn(Math, "random");
+    const provider = createRandomProvider().asSecure({ generateBytes }).create();
+    expect(provider.generate({ atLeast: 0, below: 4, as: "whole" })).toBe(0);
+    expect(generateBytes).toHaveBeenCalledOnce();
+    expect(Math.random).not.toHaveBeenCalled();
+  });
+
+  test("reads 256 words per generateBytes call of 1024 bytes, in order", () => {
+    let filled = 0;
+    const generateBytes = vi.fn(({ length }: { length: number }) => {
+      const words = new Uint32Array(length / 4);
+      for (let i = 0; i < words.length; i++) words[i] = filled++;
+      return new Uint8Array(words.buffer);
+    });
+    const words = createRandomProvider()
+      .asSecure({ generateBytes })
+      .create()
+      .generateMany({ atLeast: 0, atMost: 2 ** 32 - 1, as: "whole", count: 257 });
+    expect(words).toEqual(Array.from({ length: 257 }, (_, i) => i));
+    expect(generateBytes).toHaveBeenCalledTimes(2);
+    expect(generateBytes).toHaveBeenCalledWith({ length: 1024 });
+  });
+
+  test("reads bytes that don't start on a word boundary", () => {
+    const backing = new Uint8Array(1025);
+    backing.fill(0xff, 1);
+    const provider = createRandomProvider()
+      .asSecure({ generateBytes: () => backing.subarray(1) })
+      .create();
+    expect(provider.generate({ atLeast: 0, below: 2 ** 32, as: "whole" })).toBe(2 ** 32 - 1);
+  });
+
+  test.each([
+    ["too few bytes", ({ length }: { length: number }) => new Uint8Array(length - 1)],
+    ["nothing", () => undefined as unknown as Uint8Array],
+  ])("throws when the source returns %s", (_, generateBytes) => {
+    const provider = createRandomProvider().asSecure({ generateBytes }).create();
+    expect(() => provider.generate({ atLeast: 0, below: 4, as: "whole" })).toThrow(
+      new TypeError("The secure source must return a Uint8Array of the 1024 bytes asked for"),
+    );
+  });
+
+  test.each([undefined, null, {}, { generateBytes: 1 }])("refuses %o as a source", (bytes) => {
+    expect(() =>
+      createRandomProvider().asSecure(bytes as unknown as typeof webCryptoBytes),
+    ).toThrow(new TypeError("asSecure() needs a source with a generateBytes({ length }) method"));
+  });
+
+  test("builds a new pool for each provider", () => {
+    let calls = 0;
+    const builder = createRandomProvider().asSecure({
+      generateBytes: ({ length }) => new Uint8Array(length).fill(calls++),
+    });
+    builder.create().generate({ atLeast: 0, below: 4, as: "whole" });
+    expect(builder.create().generate({ atLeast: 0, below: 256, as: "whole" })).toBe(1);
+  });
+
+  test("draws evenly", () => {
+    const provider = createRandomProvider().asSecure(webCryptoBytes).create();
+    expectUniform(() => provider.generate({ atLeast: 0, atMost: 9, as: "whole" }), 10);
   });
 });
