@@ -145,15 +145,31 @@ export interface ISeededRandom {
 /** A provider drawing from a seeded algorithm: the same seed gives the same values. */
 export interface ISeededRandomProvider extends IRandomProvider, ISeededRandom {}
 
-declare const secureSource: unique symbol;
+declare const secureMark: unique symbol;
 
 /**
- * A provider drawing from a cryptographically secure source only, built by
- * `createRandomProvider().asNative((native) => native.withSecureSource(source)).create()`. Accept
- * this type where randomness must not be guessable (tokens, identifiers, keys); a plain
- * `IRandomProvider` doesn't fit it.
+ * Marks a provider, or some of its roles, as fit where randomness must not be guessable (tokens,
+ * identifiers, keys). Only `conformTo("secure")` adds it: a native provider then draws from
+ * `crypto.getRandomValues` only, a deterministic one becomes a test double for that slot. Ask for
+ * `IRandomPicker & ISecureRandom` where a service needs only some roles.
  */
-export interface ISecureRandomProvider extends IRandomProvider {
+export interface ISecureRandom {
   /** Type-only mark: never set at runtime. */
-  readonly [secureSource]: true;
+  readonly [secureMark]: true;
+}
+
+/**
+ * A provider fit where randomness must not be guessable, built by
+ * `createRandomProvider().asNative().conformTo("secure").create()`. A plain `IRandomProvider`
+ * doesn't fit it.
+ */
+export interface ISecureRandomProvider extends IRandomProvider, ISecureRandom {}
+
+/** The contracts `conformTo()` takes. */
+export type RandomContract = "secure";
+
+/** Builds a provider conforming to a contract. */
+export interface IConformedRandomProviderBuilder<TProvider> {
+  /** Builds the random provider. */
+  create(): TProvider;
 }

@@ -2,6 +2,7 @@ import { describe, expect, test } from "vite-plus/test";
 import {
   createRandomProvider,
   type IDrivenRandomOptions,
+  type ISeedDrivenRandomOptions,
   type IPseudoRandomAlgorithm,
   type ISeededRandomProvider,
   mulberry32PseudoRandomAlgorithm,
@@ -247,9 +248,9 @@ describe("Seeded provider", () => {
 
   test("rejects a function that sets no seed", () => {
     const noSeed = (drive: IDrivenRandomOptions) =>
-      drive.withAlgorithm(mulberry32PseudoRandomAlgorithm) as unknown as IDrivenRandomOptions<true>;
+      drive.withAlgorithm(mulberry32PseudoRandomAlgorithm) as unknown as ISeedDrivenRandomOptions;
     expect(() => createRandomProvider().asDrivenBy(noSeed)).toThrow(
-      new TypeError("asDrivenBy() needs a seed, e.g. (drive) => drive.withSeed(42)"),
+      new TypeError("asDrivenBy() needs a seed or a source, e.g. (drive) => drive.withSeed(42)"),
     );
   });
 

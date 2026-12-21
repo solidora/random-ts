@@ -1,18 +1,19 @@
 // The native providers, from the package's main entry.
-import { createRandomProvider } from "@solidora/random";
+import { createRandomProvider, cryptoRandomSource, mathRandomSource } from "@solidora/random";
 import { exerciseProvider } from "./scenario.ts";
 
-exerciseProvider("native", createRandomProvider().asNative().create());
-
-// Marked as a native @solidora/cryptography provider marks its secureRandomness.
-const secureSource = {
-  generateBytes: ({ length }: { length: number }) =>
-    globalThis.crypto.getRandomValues(new Uint8Array(length)),
-  "solidora.secureSource": true,
-} as const;
+exerciseProvider("native, best effort", createRandomProvider().asNative().create());
 exerciseProvider(
-  "secure",
+  "native, Math.random source",
   createRandomProvider()
-    .asNative((native) => native.withSecureSource(secureSource))
+    .asNative((native) => native.withSource(mathRandomSource))
+    .create(),
+);
+exerciseProvider("secure", createRandomProvider().asNative().conformTo("secure").create());
+exerciseProvider(
+  "secure, explicit crypto source",
+  createRandomProvider()
+    .asNative((native) => native.withSource(cryptoRandomSource))
+    .conformTo("secure")
     .create(),
 );

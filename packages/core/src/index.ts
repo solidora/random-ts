@@ -1,14 +1,22 @@
-/** Native random providers: draw from `Math.random`, or from a native cryptographically secure
- * source with `asNative((native) => native.withSecureSource(source))`.
+/** Native random providers: draw from `crypto.getRandomValues` with a `Math.random` fallback by
+ * default, only from the source `asNative((native) => native.withSource(source))` sets, or only
+ * from `crypto.getRandomValues` with `asNative().conformTo("secure")`.
  * @module */
-export { createRandomProvider } from "./system-builder.ts";
-export type {
-  INativeRandomProviderBuilder,
-  INativeRandomOptions,
-  IRandomProviderBuilder,
-  ISecureRandomProviderBuilder,
+export {
+  bestEffortRandomSource,
+  createRandomProvider,
+  cryptoRandomSource,
+  mathRandomSource,
 } from "./system-builder.ts";
-export type { ISecureRandomByteGenerator, ISecureRandomSource } from "@solidora/core";
+export type {
+  ICryptoRandomSource,
+  INativeRandomOptions,
+  INativeRandomProviderBuilder,
+  INativeRandomSource,
+  IRandomProviderBuilder,
+  ISourcedRandomProviderBuilder,
+  NativeSourceSet,
+} from "./system-builder.ts";
 export type {
   IRandomEventDecider,
   IRandomManyNumberGenerator,
@@ -17,7 +25,10 @@ export type {
   IRandomPicker,
   IRandomProvider,
   IRandomShuffler,
+  IConformedRandomProviderBuilder,
+  ISecureRandom,
   ISecureRandomProvider,
+  RandomContract,
   IWeightedChoice,
   Likelihood,
   LowerBound,

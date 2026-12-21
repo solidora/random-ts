@@ -52,7 +52,7 @@ export function mathRandomUint32(): number {
  * 256 words: the call costs far more than the words it fills.
  * @throws {TypeError} If `generateBytes` returns anything other than the 1024 bytes asked for.
  */
-export function secureUint32(bytes: ISecureRandomByteGenerator): () => number {
+function secureUint32(bytes: ISecureRandomByteGenerator): () => number {
   const pool = new Uint32Array(SECURE_POOL_WORDS);
   const poolBytes = new Uint8Array(pool.buffer);
   let next = SECURE_POOL_WORDS;
@@ -69,4 +69,28 @@ export function secureUint32(bytes: ISecureRandomByteGenerator): () => number {
     }
     return pool[next++];
   };
+}
+
+/**
+ * 32-bit word from the 4 bytes `bytes` returns for it, little-endian: no pooling, so a
+ * deterministic byte source gives the same words whatever was drawn before.
+ * @throws {TypeError} If `generateBytes` returns anything other than the 4 bytes asked for.
+ */
+export function exactUint32(bytes: ISecureRandomByteGenerator): () => number {
+  return () => {
+    const drawn = bytes.generateBytes({ length: 4 });
+    if (!(drawn instanceof Uint8Array) || drawn.length !== 4) {
+      throw new TypeError("The byte source must return a Uint8Array of the 4 bytes asked for");
+    }
+    return (drawn[0] | (drawn[1] << 8) | (drawn[2] << 16) | (drawn[3] << 24)) >>> 0;
+  };
+}
+
+/** 32-bit words from `crypto.getRandomValues`, or `undefined` where the runtime lacks it. */
+export function webCryptoUint32(): (() => number) | undefined {
+  const crypto = globalThis.crypto;
+  if (typeof crypto?.getRandomValues !== "function") return undefined;
+  return secureUint32({
+    generateBytes: ({ length }) => crypto.getRandomValues(new Uint8Array(length)),
+  });
 }

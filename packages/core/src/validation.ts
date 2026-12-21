@@ -1,5 +1,5 @@
 import type { IRandomSource } from "./sources.ts";
-import type { IWeightedChoice, Likelihood } from "./types.ts";
+import type { IWeightedChoice, Likelihood, RandomContract } from "./types.ts";
 
 /** @throws {RangeError} If `value` is not a safe integer of at least `min`. */
 export function assertCount(name: string, value: unknown, min: number): asserts value is number {
@@ -123,5 +123,29 @@ export function readMany(options: unknown): IManyRequest {
 export function assertEnough(request: IManyRequest, available: number, what: string): void {
   if (request.distinct && request.count > available) {
     throw new RangeError(`Cannot draw ${request.count} distinct values from ${available} ${what}`);
+  }
+}
+
+/** @throws {TypeError} If `contract` is not one `conformTo()` takes. */
+export function assertContract(contract: unknown): asserts contract is RandomContract {
+  if (contract !== "secure") {
+    const shown = typeof contract === "string" ? `"${contract}"` : String(contract);
+    throw new TypeError(`conformTo() takes "secure", not ${shown}`);
+  }
+}
+
+/**
+ * @throws {TypeError} If a mode's function returned something other than the options it was given.
+ */
+export function assertReturnsOptions(
+  mode: string,
+  returned: unknown,
+  options: object,
+  example: string,
+): void {
+  if (returned !== options) {
+    throw new TypeError(
+      `${mode}() needs its function to return what it was given, e.g. ${example}`,
+    );
   }
 }

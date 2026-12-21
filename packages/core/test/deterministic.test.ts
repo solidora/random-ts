@@ -409,6 +409,29 @@ describe("Arranged provider, sequenced roles", () => {
     expect(builder.create().generateMany({ count: 1, ...d6 })).toEqual([1]);
   });
 
+  test.each([
+    ["fixed", (a: Arranged, order: number[]) => a.withFixedShuffleOrder(order)],
+    ["sequenced", (a: Arranged, order: number[]) => a.withShuffleOrderSequence([order])],
+  ])("keeps its own copy of a %s shuffle order", (_, declare) => {
+    const order = [1, 0];
+    const builder = createRandomProvider().asArranged((a) => declare(a, order));
+    order[0] = 0;
+    expect(builder.create().toShuffled({ from: ["a", "b"] })).toEqual(["b", "a"]);
+  });
+
+  test("asArranged refuses a function returning something else than its options", () => {
+    expect(() =>
+      createRandomProvider().asArranged((a) => {
+        a.withFixedPickedIndex(0);
+        return {} as ReturnType<Arranged["withFixedPickedIndex"]>;
+      }),
+    ).toThrow(
+      new TypeError(
+        "asArranged() needs its function to return what it was given, e.g. (arrange) => arrange.withFixedPickedIndex(0)",
+      ),
+    );
+  });
+
   test("throws by default once a sequence has no value left", () => {
     const provider = arrange((a) => a.withGeneratedValueSequence([1, 6]));
     expect(provider.generate(d6)).toBe(1);

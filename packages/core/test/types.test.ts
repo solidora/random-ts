@@ -1,8 +1,12 @@
 import { expect, expectTypeOf, test } from "vite-plus/test";
 import {
+  bestEffortRandomSource,
   createRandomProvider as createSystem,
+  cryptoRandomSource,
   type INativeRandomOptions,
+  type ISecureRandom,
   type ISecureRandomProvider,
+  mathRandomSource,
 } from "../src/index.ts";
 import {
   createRandomProvider,
@@ -146,36 +150,111 @@ test("arranged providers have exactly the declared roles", () => {
   expect(() => createRandomProvider().asFixed);
 });
 
-test("only asNative with withSecureSource builds an ISecureRandomProvider", () => {
-  const generateBytes = ({ length }: { length: number }) => new Uint8Array(length);
-  const secureSource = { generateBytes, "solidora.secureSource": true } as const;
-  const secure = createSystem()
-    .asNative((native) => native.withSecureSource(secureSource))
-    .create();
-  expectTypeOf(secure).toExtend<IRandomProvider>();
+test('only conformTo("secure") builds a provider typed as secure', () => {
+  const secure = createSystem().asNative().conformTo("secure").create();
+  expectTypeOf(secure).toEqualTypeOf<ISecureRandomProvider>();
   expectTypeOf(createSystem().asNative().create()).toEqualTypeOf<IRandomProvider>();
+  const mathRandom = createSystem()
+    .asNative((native) => native.withSource(mathRandomSource))
+    .create();
+  const bestEffort = createSystem()
+    .asNative((native) => native.withSource(bestEffortRandomSource))
+    .create();
+  expectTypeOf(mathRandom).toEqualTypeOf<IRandomProvider>();
+  expectTypeOf(bestEffort).toEqualTypeOf<IRandomProvider>();
   const needsSecure = (random: ISecureRandomProvider): ISecureRandomProvider => random;
   expect(needsSecure(secure)).toBe(secure);
-  // @ts-expect-error a Math.random provider is not secure
-  expect(needsSecure(createSystem().asNative().create()));
+  // @ts-expect-error the best effort default may fall back to Math.random: not secure
+  expect(() => needsSecure(createSystem().asNative().create()));
+  // @ts-expect-error the Math.random source is not secure
+  expect(() => needsSecure(mathRandom));
+  // @ts-expect-error the best effort source is not secure
+  expect(() => needsSecure(bestEffort));
   const seeded = createRandomProvider()
     .asDrivenBy((drive) => drive.withSeed(1))
     .create();
-  // @ts-expect-error a seeded provider is not secure
-  expect(needsSecure(seeded));
+  // @ts-expect-error a seeded provider is not secure without conformTo("secure")
+  expect(() => needsSecure(seeded));
   const noSource = (native: INativeRandomOptions) => native;
-  // @ts-expect-error a function that sets no source builds nothing secure
+  // @ts-expect-error a function must set a source
   expect(() => createSystem().asNative(noSource));
+  const sourced = createSystem().asNative((native) => native.withSource(mathRandomSource));
+  // @ts-expect-error conformTo("secure") draws from cryptoRandomSource only
+  expect(() => sourced.conformTo("secure"));
+  const bestEffortSourced = createSystem().asNative((native) =>
+    native.withSource(bestEffortRandomSource),
+  );
+  // @ts-expect-error the best effort source may fall back: it can't conform to secure
+  expect(() => bestEffortSourced.conformTo("secure"));
+  const crypto = createSystem().asNative((native) => native.withSource(cryptoRandomSource));
+  expectTypeOf(crypto.create()).toEqualTypeOf<IRandomProvider>();
+  expectTypeOf(crypto.conformTo("secure").create()).toEqualTypeOf<ISecureRandomProvider>();
+  // @ts-expect-error withSource(cryptoRandomSource) alone is not typed as secure
+  expect(() => needsSecure(crypto.create()));
+  // @ts-expect-error "secure" is the only contract
+  expect(() => createSystem().asNative().conformTo("fast"));
+  // @ts-expect-error conformTo comes once
+  expect(() => createSystem().asNative().conformTo("secure").conformTo("secure"));
 });
 
-test("asNative refuses an unmarked source, such as deterministic bytes", () => {
-  const deterministicBytes = {
-    generateBytes: ({ length }: { length: number }) => new Uint8Array(length),
-  };
+test("withSource takes the native sources only", () => {
+  const bytes = { generateBytes: ({ length }: { length: number }) => new Uint8Array(length) };
   const configure = (native: INativeRandomOptions) =>
-    // @ts-expect-error the source lacks the native secure source mark
-    native.withSecureSource(deterministicBytes);
+    // @ts-expect-error a byte source is not a native source
+    native.withSource(bytes);
   expect(() => createSystem().asNative(configure)).toThrow(TypeError);
+  const lookAlike = (native: INativeRandomOptions) =>
+    // @ts-expect-error a look-alike lacks the native source mark
+    native.withSource({ name: "mathRandom" });
+  expect(() => createSystem().asNative(lookAlike)).toThrow(TypeError);
+});
+
+test("deterministic providers conform to secure as test doubles", () => {
+  const needsSecure = (random: ISecureRandomProvider): ISecureRandomProvider => random;
+  const seeded = createRandomProvider()
+    .asDrivenBy((drive) => drive.withSeed(1))
+    .conformTo("secure")
+    .create();
+  expectTypeOf(seeded).toEqualTypeOf<ISeededRandomProvider & ISecureRandom>();
+  expect(needsSecure(seeded)).toBe(seeded);
+  const bytes = { generateBytes: ({ length }: { length: number }) => new Uint8Array(length) };
+  const byteDriven = createRandomProvider().asDrivenBy((drive) => drive.withSource(bytes));
+  expectTypeOf(byteDriven.create()).toEqualTypeOf<IRandomProvider>();
+  expectTypeOf(byteDriven.conformTo("secure").create()).toEqualTypeOf<
+    IRandomProvider & ISecureRandom
+  >();
+  const picker = createRandomProvider()
+    .asArranged((arrange) => arrange.withFixedPickedIndex(0))
+    .conformTo("secure")
+    .create();
+  expectTypeOf(picker).toEqualTypeOf<IRandomPicker & ISecureRandom>();
+  const needsSecurePicker = (random: IRandomPicker & ISecureRandom) => random;
+  expect(needsSecurePicker(picker)).toBe(picker);
+  // @ts-expect-error an arranged picker lacks the other roles of a full secure provider
+  expect(() => needsSecure(picker));
+  const plainPicker = createRandomProvider()
+    .asArranged((arrange) => arrange.withFixedPickedIndex(0))
+    .create();
+  // @ts-expect-error without conformTo("secure"), an arranged picker is not secure
+  expect(() => needsSecurePicker(plainPicker));
+});
+
+test("asDrivenBy takes a seed or a source, never both", () => {
+  const bytes = { generateBytes: ({ length }: { length: number }) => new Uint8Array(length) };
+  const d = {} as IDrivenRandomOptions;
+  // @ts-expect-error no seed after a source
+  expect(() => d.withSource(bytes).withSeed(1));
+  // @ts-expect-error no algorithm after a source
+  expect(() => d.withSource(bytes).withAlgorithm(sfc32PseudoRandomAlgorithm));
+  // @ts-expect-error no source after a seed
+  expect(() => d.withSeed(1).withSource(bytes));
+  // @ts-expect-error no source after an algorithm
+  expect(() => d.withAlgorithm(sfc32PseudoRandomAlgorithm).withSource(bytes));
+  const native = { ...bytes, "solidora.secureSource": true } as const;
+  // @ts-expect-error a native secure source is not deterministic
+  expect(() => d.withSource(native));
+  // @ts-expect-error a source must draw bytes
+  expect(() => d.withSource({}));
 });
 
 test("the native builder needs a mode before create()", () => {
