@@ -8,7 +8,7 @@ export type {
   IRandomProviderBuilder,
   ISecureRandomProviderBuilder,
 } from "./system-builder.ts";
-export type { ISecureRandomByteGenerator, ISecureRandomSource } from "./sources.ts";
+export type { ISecureRandomByteGenerator, ISecureRandomSource } from "@solidora/core";
 export type {
   IRandomEventDecider,
   IRandomManyNumberGenerator,

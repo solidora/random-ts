@@ -1,6 +1,6 @@
 import { RandomProvider } from "./random-provider.ts";
-import type { ISecureRandomSource } from "./sources.ts";
-import { isSecureRandomSource, mathRandomUint32, secureUint32, uint32Source } from "./sources.ts";
+import { isSecureRandomSource, type ISecureRandomSource } from "@solidora/core";
+import { mathRandomUint32, secureUint32, uint32Source } from "./sources.ts";
 import type { IRandomProvider, ISecureRandomProvider } from "./types.ts";
 
 /** Options of the native mode that draws from a secure source. */
