@@ -308,7 +308,7 @@ random.algorithm.name; // "sfc32"
 
 ### Driven by bytes
 
-`asDrivenBy((drive) => drive.withSource(source))` derives every value from a deterministic byte source instead of a seed, 4 bytes per 32-bit word, little-endian, read only when a value is asked for. The `secureRandomness` of a deterministic [`@solidora/cryptography`](https://jsr.io/@solidora/cryptography) provider is one, so one bytes double can drive both packages in a test. A native secure source is refused: its values would not be deterministic. A seed and a source don't mix, and `withAlgorithm()` goes with a seed only: both fail to compile, and throw a `TypeError` at runtime.
+`asDrivenBy((drive) => drive.withSource(source))` derives every value from a deterministic byte source instead of a seed, 4 bytes per 32-bit word, little-endian, read only when a value is asked for. The `secureRandomness` of a deterministic [`@solidora/cryptography`](https://jsr.io/@solidora/cryptography) provider is one, so one bytes double can drive both packages in a test. Give it a deterministic source: a native one makes the values non-deterministic. A seed and a source don't mix, and `withAlgorithm()` goes with a seed only: both fail to compile, and throw a `TypeError` at runtime.
 
 ### Test doubles for secure code
 

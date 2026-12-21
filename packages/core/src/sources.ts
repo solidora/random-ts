@@ -1,4 +1,4 @@
-import type { ISecureRandomByteGenerator } from "@solidora/core";
+import type { IRandomByteGenerator, ISecureRandomByteGenerator } from "@solidora/core";
 
 /** Where a provider takes its randomness from. */
 export interface IRandomSource {
@@ -76,7 +76,7 @@ function secureUint32(bytes: ISecureRandomByteGenerator): () => number {
  * deterministic byte source gives the same words whatever was drawn before.
  * @throws {TypeError} If `generateBytes` returns anything other than the 4 bytes asked for.
  */
-export function exactUint32(bytes: ISecureRandomByteGenerator): () => number {
+export function exactUint32(bytes: IRandomByteGenerator): () => number {
   return () => {
     const drawn = bytes.generateBytes({ length: 4 });
     if (!(drawn instanceof Uint8Array) || drawn.length !== 4) {

@@ -17,7 +17,7 @@ export type {
   ISourceDrivenRandomOptions,
 } from "./deterministic-builder.ts";
 export type {
-  ISecureRandomByteGenerator,
+  IRandomByteGenerator,
   ISequenceOptions,
   SequenceExhaustionBehavior,
 } from "@solidora/core";

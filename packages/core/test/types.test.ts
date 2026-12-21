@@ -3,7 +3,10 @@ import {
   bestEffortRandomSource,
   createRandomProvider as createSystem,
   cryptoRandomSource,
+  type IBestEffortRandomSource,
+  type IMathRandomSource,
   type INativeRandomOptions,
+  type INativeRandomSource,
   type ISecureRandom,
   type ISecureRandomProvider,
   mathRandomSource,
@@ -209,6 +212,24 @@ test("withSource takes the native sources only", () => {
   expect(() => createSystem().asNative(lookAlike)).toThrow(TypeError);
 });
 
+test("the last withSource() call sets the native state", () => {
+  const mathLast = createSystem().asNative((native) =>
+    native.withSource(cryptoRandomSource).withSource(mathRandomSource),
+  );
+  // @ts-expect-error mathRandomSource was set last: it can't conform to secure
+  expect(() => mathLast.conformTo("secure"));
+  const cryptoLast = createSystem().asNative((native) =>
+    native.withSource(bestEffortRandomSource).withSource(cryptoRandomSource),
+  );
+  expectTypeOf(cryptoLast.conformTo("secure").create()).toEqualTypeOf<ISecureRandomProvider>();
+  const anySource: INativeRandomSource = cryptoRandomSource;
+  const widened = createSystem().asNative((native) => native.withSource(anySource));
+  // @ts-expect-error a source typed as any native source may not be cryptoRandomSource
+  expect(() => widened.conformTo("secure"));
+  expectTypeOf(mathRandomSource).toEqualTypeOf<IMathRandomSource>();
+  expectTypeOf(bestEffortRandomSource).toEqualTypeOf<IBestEffortRandomSource>();
+});
+
 test("deterministic providers conform to secure as test doubles", () => {
   const needsSecure = (random: ISecureRandomProvider): ISecureRandomProvider => random;
   const seeded = createRandomProvider()
@@ -250,9 +271,6 @@ test("asDrivenBy takes a seed or a source, never both", () => {
   expect(() => d.withSeed(1).withSource(bytes));
   // @ts-expect-error no source after an algorithm
   expect(() => d.withAlgorithm(sfc32PseudoRandomAlgorithm).withSource(bytes));
-  const native = { ...bytes, "solidora.secureSource": true } as const;
-  // @ts-expect-error a native secure source is not deterministic
-  expect(() => d.withSource(native));
   // @ts-expect-error a source must draw bytes
   expect(() => d.withSource({}));
 });
