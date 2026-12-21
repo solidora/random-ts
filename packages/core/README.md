@@ -199,11 +199,12 @@ expect(board.move(10)).toBe(14);
 
 `asNative()` draws from one source, and only that one:
 
-| Builder                                                     | Draws from                                                           | Builds                  |
-| ----------------------------------------------------------- | -------------------------------------------------------------------- | ----------------------- |
-| `asNative()`, or `withSource(bestEffortRandomSource)`       | `crypto.getRandomValues` when the runtime has it, else `Math.random` | `IRandomProvider`       |
-| `asNative((native) => native.withSource(mathRandomSource))` | `Math.random` only                                                   | `IRandomProvider`       |
-| `asNative().conformTo("secure")`                            | `crypto.getRandomValues` only                                        | `ISecureRandomProvider` |
+| Builder                                                                                          | Draws from                                                           | Builds                  |
+| ------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------- | ----------------------- |
+| `asNative()`, or `withSource(bestEffortRandomSource)`                                            | `crypto.getRandomValues` when the runtime has it, else `Math.random` | `IRandomProvider`       |
+| `asNative((native) => native.withSource(mathRandomSource))`                                      | `Math.random` only                                                   | `IRandomProvider`       |
+| `asNative((native) => native.withSource(cryptoRandomSource))`                                    | `crypto.getRandomValues` only                                        | `IRandomProvider`       |
+| `asNative().conformTo("secure")`, or `withSource(cryptoRandomSource)` then `conformTo("secure")` | `crypto.getRandomValues` only                                        | `ISecureRandomProvider` |
 
 ```ts
 import { createRandomProvider, mathRandomSource } from "@solidora/random";
@@ -229,7 +230,7 @@ class InviteCodes {
 }
 ```
 
-Every value then comes from `crypto.getRandomValues`, 1024 bytes at a time, with no fallback: `create()` throws a `TypeError` where the runtime lacks it. `conformTo("secure")` picks its own source, so it can't follow `withSource()`. Only `conformTo("secure")` builds an `ISecureRandomProvider`: code that asks for one rejects a best effort, `Math.random` or seeded provider at compile time. A service that needs only some roles can ask for them with the mark, such as `IRandomPicker & ISecureRandom`.
+Every value then comes from `crypto.getRandomValues`, 1024 bytes at a time, with no fallback: `create()` throws a `TypeError` where the runtime lacks it. `asNative((native) => native.withSource(cryptoRandomSource)).conformTo("secure")` writes the same thing out explicitly; after `mathRandomSource` or `bestEffortRandomSource`, `conformTo("secure")` fails to compile and throws a `TypeError`. Only `conformTo("secure")` builds an `ISecureRandomProvider`: code that asks for one rejects a best effort, `Math.random` or seeded provider at compile time. A service that needs only some roles can ask for them with the mark, such as `IRandomPicker & ISecureRandom`.
 
 ## Deterministic providers
 

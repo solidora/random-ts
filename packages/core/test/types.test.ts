@@ -2,6 +2,7 @@ import { expect, expectTypeOf, test } from "vite-plus/test";
 import {
   bestEffortRandomSource,
   createRandomProvider as createSystem,
+  cryptoRandomSource,
   type INativeRandomOptions,
   type ISecureRandom,
   type ISecureRandomProvider,
@@ -178,8 +179,18 @@ test('only conformTo("secure") builds a provider typed as secure', () => {
   // @ts-expect-error a function must set a source
   expect(() => createSystem().asNative(noSource));
   const sourced = createSystem().asNative((native) => native.withSource(mathRandomSource));
-  // @ts-expect-error conformTo("secure") picks its own source: not after withSource()
+  // @ts-expect-error conformTo("secure") draws from cryptoRandomSource only
   expect(() => sourced.conformTo("secure"));
+  const bestEffortSourced = createSystem().asNative((native) =>
+    native.withSource(bestEffortRandomSource),
+  );
+  // @ts-expect-error the best effort source may fall back: it can't conform to secure
+  expect(() => bestEffortSourced.conformTo("secure"));
+  const crypto = createSystem().asNative((native) => native.withSource(cryptoRandomSource));
+  expectTypeOf(crypto.create()).toEqualTypeOf<IRandomProvider>();
+  expectTypeOf(crypto.conformTo("secure").create()).toEqualTypeOf<ISecureRandomProvider>();
+  // @ts-expect-error withSource(cryptoRandomSource) alone is not typed as secure
+  expect(() => needsSecure(crypto.create()));
   // @ts-expect-error "secure" is the only contract
   expect(() => createSystem().asNative().conformTo("fast"));
   // @ts-expect-error conformTo comes once

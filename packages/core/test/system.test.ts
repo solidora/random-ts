@@ -2,6 +2,7 @@ import { afterEach, describe, expect, test, vi } from "vite-plus/test";
 import {
   bestEffortRandomSource,
   createRandomProvider,
+  cryptoRandomSource,
   type INativeRandomOptions,
   mathRandomSource,
 } from "../src/index.ts";
@@ -213,7 +214,7 @@ describe("Secure provider", () => {
       vi.stubGlobal("crypto", crypto);
       vi.spyOn(Math, "random");
       expect(() => builder.create()).toThrow(
-        new TypeError('conformTo("secure") needs crypto.getRandomValues, which this runtime lacks'),
+        new TypeError("cryptoRandomSource needs crypto.getRandomValues, which this runtime lacks"),
       );
       expect(Math.random).not.toHaveBeenCalled();
     },
@@ -239,17 +240,27 @@ describe("Secure provider", () => {
   });
 
   test.each([
-    ["mathRandomSource", mathRandomSource],
-    ["bestEffortRandomSource", bestEffortRandomSource],
-  ])("conformTo refuses a provider whose source withSource(%s) set", (_, source) => {
+    ["mathRandomSource", mathRandomSource, "mathRandom"],
+    ["bestEffortRandomSource", bestEffortRandomSource, "bestEffort"],
+  ])("conformTo refuses a provider whose source withSource(%s) set", (_, source, name) => {
     const builder = createRandomProvider().asNative((native) => native.withSource(source));
     expect(() =>
       (builder as unknown as { conformTo(contract: "secure"): unknown }).conformTo("secure"),
     ).toThrow(
       new TypeError(
-        'conformTo("secure") picks its own source; drop withSource(), e.g. createRandomProvider().asNative().conformTo("secure")',
+        `conformTo("secure") draws from cryptoRandomSource only, not ${name}; use withSource(cryptoRandomSource), or no withSource()`,
       ),
     );
+  });
+
+  test('withSource(cryptoRandomSource).conformTo("secure") is the same as the shortcut', () => {
+    vi.stubGlobal("crypto", { getRandomValues: (bytes: Uint8Array) => bytes.map((_, i) => i) });
+    const explicit = createRandomProvider()
+      .asNative((native) => native.withSource(cryptoRandomSource))
+      .conformTo("secure")
+      .create();
+    const range = { atLeast: 0, atMost: 2 ** 32 - 1, as: "whole", count: 3 } as const;
+    expect(explicit.generateMany(range)).toEqual(secureProvider().generateMany(range));
   });
 
   test("builds a new pool for each provider", () => {
@@ -266,9 +277,37 @@ describe("Secure provider", () => {
   });
 });
 
+describe("Crypto source", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  const crypto = () =>
+    createRandomProvider()
+      .asNative((native) => native.withSource(cryptoRandomSource))
+      .create();
+
+  test("draws from crypto.getRandomValues only, never from Math.random", () => {
+    const getRandomValues = vi.fn((bytes: Uint8Array) => bytes.fill(0xff));
+    vi.stubGlobal("crypto", { getRandomValues });
+    vi.spyOn(Math, "random");
+    expect(crypto().generate({ atLeast: 0, below: 2 ** 32, as: "whole" })).toBe(2 ** 32 - 1);
+    expect(getRandomValues).toHaveBeenCalledOnce();
+    expect(Math.random).not.toHaveBeenCalled();
+  });
+
+  test("create() throws where the runtime lacks crypto.getRandomValues", () => {
+    vi.stubGlobal("crypto", undefined);
+    expect(() => crypto()).toThrow(
+      new TypeError("cryptoRandomSource needs crypto.getRandomValues, which this runtime lacks"),
+    );
+  });
+});
+
 describe("Native options", () => {
   const refusedSource = new TypeError(
-    "withSource() takes mathRandomSource or bestEffortRandomSource",
+    "withSource() takes cryptoRandomSource, mathRandomSource or bestEffortRandomSource",
   );
   test.each([
     ["no source", undefined],
@@ -289,7 +328,9 @@ describe("Native options", () => {
 
   test("asNative refuses a function that sets no source", () => {
     expect(() =>
-      createRandomProvider().asNative((native) => native as unknown as INativeRandomOptions<true>),
+      createRandomProvider().asNative(
+        (native) => native as unknown as INativeRandomOptions<"other">,
+      ),
     ).toThrow(
       new TypeError(
         "asNative() needs a source, e.g. (native) => native.withSource(mathRandomSource)",
@@ -301,7 +342,7 @@ describe("Native options", () => {
     expect(() =>
       createRandomProvider().asNative((native) => {
         native.withSource(mathRandomSource);
-        return {} as INativeRandomOptions<true>;
+        return {} as INativeRandomOptions<"other">;
       }),
     ).toThrow(
       new TypeError(
@@ -312,7 +353,7 @@ describe("Native options", () => {
 
   test.each([[{}], [null], ["source"]])("asNative refuses %o for a function", (configure) => {
     expect(() =>
-      createRandomProvider().asNative(configure as unknown as () => INativeRandomOptions<true>),
+      createRandomProvider().asNative(configure as unknown as () => INativeRandomOptions<"other">),
     ).toThrow(
       new TypeError(
         "asNative() takes nothing, or a function, e.g. (native) => native.withSource(mathRandomSource)",

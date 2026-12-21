@@ -11,18 +11,30 @@ import { assertContract, assertReturnsOptions } from "./validation.ts";
 declare const nativeSource: unique symbol;
 
 /**
- * A source `asNative()` draws from: `mathRandomSource` or `bestEffortRandomSource`. Neither is
- * guaranteed to be secure; `conformTo("secure")` is.
+ * A source `asNative()` draws from: `cryptoRandomSource`, `mathRandomSource` or
+ * `bestEffortRandomSource`. Only `conformTo("secure")` types a provider as secure.
  */
 export interface INativeRandomSource {
   /** Type-only mark: never set at runtime. */
   readonly [nativeSource]: true;
   /** The source's name, for logs and error messages. */
-  readonly name: "mathRandom" | "bestEffort";
+  readonly name: "crypto" | "mathRandom" | "bestEffort";
+}
+
+/** `cryptoRandomSource`: the one source `conformTo("secure")` accepts after `withSource()`. */
+export interface ICryptoRandomSource extends INativeRandomSource {
+  /** The source's name, for logs and error messages. */
+  readonly name: "crypto";
 }
 
 const source = (name: INativeRandomSource["name"]) =>
   Object.freeze({ name }) as unknown as INativeRandomSource;
+
+/**
+ * `crypto.getRandomValues` only, with no fallback: a provider throws when created where the
+ * runtime lacks it. `asNative().conformTo("secure")` uses it too.
+ */
+export const cryptoRandomSource: ICryptoRandomSource = source("crypto") as ICryptoRandomSource;
 
 /** `Math.random` only: every runtime has it. Fast, but guessable. */
 export const mathRandomSource: INativeRandomSource = source("mathRandom");
@@ -33,22 +45,46 @@ export const mathRandomSource: INativeRandomSource = source("mathRandom");
  */
 export const bestEffortRandomSource: INativeRandomSource = source("bestEffort");
 
+/**
+ * `crypto.getRandomValues` words.
+ * @throws {TypeError} If the runtime lacks it.
+ */
+function cryptoWords(): () => number {
+  const words = webCryptoUint32();
+  if (words === undefined) {
+    throw new TypeError(
+      "cryptoRandomSource needs crypto.getRandomValues, which this runtime lacks",
+    );
+  }
+  return words;
+}
+
 /** The words of a native source, chosen when a provider is created. */
 function nativeWords(native: INativeRandomSource): () => number {
+  if (native === cryptoRandomSource) return cryptoWords();
   return (native === bestEffortRandomSource && webCryptoUint32()) || mathRandomUint32;
 }
 
 declare const sourceSet: unique symbol;
 
-/** Configures `asNative()`. `TSourceSet` turns `true` once `withSource()` set a source. */
-export interface INativeRandomOptions<TSourceSet extends boolean = false> {
+/** What `withSource()` set so far: nothing yet, `cryptoRandomSource`, or another source. */
+export type NativeSourceSet = "none" | "crypto" | "other";
+
+/** Configures `asNative()`. `TSourceSet` records which source `withSource()` set. */
+export interface INativeRandomOptions<TSourceSet extends NativeSourceSet = "none"> {
   /** Type-only mark: never set at runtime. */
   readonly [sourceSet]?: TSourceSet;
   /**
-   * Draws every value from this source only: `mathRandomSource` or `bestEffortRandomSource`.
-   * @throws {TypeError} If `source` is not one of them.
+   * Draws every value from `crypto.getRandomValues` only. The provider may still
+   * `conformTo("secure")`.
+   * @throws {TypeError} If `source` is not one of the native sources.
    */
-  withSource(source: INativeRandomSource): INativeRandomOptions<true>;
+  withSource(source: ICryptoRandomSource): INativeRandomOptions<"crypto">;
+  /**
+   * Draws every value from this source only: `mathRandomSource` or `bestEffortRandomSource`.
+   * @throws {TypeError} If `source` is not one of the native sources.
+   */
+  withSource(source: INativeRandomSource): INativeRandomOptions<"other">;
 }
 
 /** Starts building a native random provider: pick the mode first. */
@@ -59,13 +95,22 @@ export interface IRandomProviderBuilder {
    */
   asNative(): INativeRandomProviderBuilder;
   /**
+   * Draws every value from `crypto.getRandomValues` only:
+   * `(native) => native.withSource(cryptoRandomSource)`. May then `conformTo("secure")`.
+   * @throws {TypeError} If `configure` is not a function, sets no source, or returns something
+   * other than the options it was given.
+   */
+  asNative(
+    configure: (native: INativeRandomOptions) => INativeRandomOptions<"crypto">,
+  ): INativeRandomProviderBuilder;
+  /**
    * Draws every value from the source `configure` sets, and only from it, e.g.
    * `(native) => native.withSource(mathRandomSource)`.
    * @throws {TypeError} If `configure` is not a function, sets no source, or returns something
    * other than the options it was given.
    */
   asNative(
-    configure: (native: INativeRandomOptions) => INativeRandomOptions<true>,
+    configure: (native: INativeRandomOptions) => INativeRandomOptions<"other">,
   ): ISourcedRandomProviderBuilder;
 }
 
@@ -75,11 +120,12 @@ export interface ISourcedRandomProviderBuilder {
   create(): IRandomProvider;
 }
 
-/** Builds a native random provider, best effort unless it conforms to a contract. */
+/** Builds a native random provider that may conform to a contract. */
 export interface INativeRandomProviderBuilder extends ISourcedRandomProviderBuilder {
   /**
-   * Conforms the provider to `contract`. `"secure"` draws from `crypto.getRandomValues` only,
-   * with no fallback: `create()` throws where the runtime lacks it.
+   * Conforms the provider to `contract`. `"secure"` draws from `cryptoRandomSource`:
+   * `crypto.getRandomValues` only, with no fallback, so `create()` throws where the runtime
+   * lacks it.
    * @throws {TypeError} If `contract` is not `"secure"`.
    */
   conformTo(contract: RandomContract): IConformedRandomProviderBuilder<ISecureRandomProvider>;
@@ -88,13 +134,7 @@ export interface INativeRandomProviderBuilder extends ISourcedRandomProviderBuil
 class SecureRandomProviderBuilder implements IConformedRandomProviderBuilder<ISecureRandomProvider> {
   /** @throws {TypeError} If the runtime has no `crypto.getRandomValues`. */
   create(): ISecureRandomProvider {
-    const words = webCryptoUint32();
-    if (words === undefined) {
-      throw new TypeError(
-        'conformTo("secure") needs crypto.getRandomValues, which this runtime lacks',
-      );
-    }
-    return new RandomProvider(uint32Source(words)) as unknown as ISecureRandomProvider;
+    return new RandomProvider(uint32Source(cryptoWords())) as unknown as ISecureRandomProvider;
   }
 }
 
@@ -113,9 +153,9 @@ class NativeRandomProviderBuilder implements INativeRandomProviderBuilder {
 
   conformTo(contract: RandomContract): IConformedRandomProviderBuilder<ISecureRandomProvider> {
     assertContract(contract);
-    if (this.#sourceSet) {
+    if (this.#sourceSet && this.#source !== cryptoRandomSource) {
       throw new TypeError(
-        'conformTo("secure") picks its own source; drop withSource(), e.g. createRandomProvider().asNative().conformTo("secure")',
+        `conformTo("secure") draws from cryptoRandomSource only, not ${this.#source.name}; use withSource(cryptoRandomSource), or no withSource()`,
       );
     }
     return new SecureRandomProviderBuilder();
@@ -123,14 +163,18 @@ class NativeRandomProviderBuilder implements INativeRandomProviderBuilder {
 }
 
 const isNativeRandomSource = (value: unknown): value is INativeRandomSource =>
-  value === mathRandomSource || value === bestEffortRandomSource;
+  [cryptoRandomSource, mathRandomSource, bestEffortRandomSource].includes(
+    value as INativeRandomSource,
+  );
 
 class NativeRandomOptions {
   source: INativeRandomSource | undefined;
 
   withSource(native: INativeRandomSource): this {
     if (!isNativeRandomSource(native)) {
-      throw new TypeError("withSource() takes mathRandomSource or bestEffortRandomSource");
+      throw new TypeError(
+        "withSource() takes cryptoRandomSource, mathRandomSource or bestEffortRandomSource",
+      );
     }
     this.source = native;
     return this;
@@ -159,7 +203,7 @@ class RandomProviderBuilder {
 /**
  * Starts building a native random provider: `asNative()` draws from `bestEffortRandomSource`,
  * `asNative((native) => native.withSource(source))` only from the source it sets, and
- * `asNative().conformTo("secure")` only from `crypto.getRandomValues`.
+ * `asNative().conformTo("secure")` only from `cryptoRandomSource`.
  */
 export function createRandomProvider(): IRandomProviderBuilder {
   return new RandomProviderBuilder() as IRandomProviderBuilder;
