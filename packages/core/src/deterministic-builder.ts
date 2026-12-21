@@ -23,15 +23,28 @@ import type {
 } from "./types.ts";
 import { assertArray, assertCount } from "./validation.ts";
 
-/** Builds a seeded random provider. */
-export interface ISeededRandomProviderBuilder {
+declare const seedSet: unique symbol;
+declare const declaredRoles: unique symbol;
+
+/**
+ * Configures `asDrivenBy()`: `withSeed()` is required, `withAlgorithm()` optional, in any order.
+ * `TSeeded` turns `true` once the seed is set: only then may the configuration end.
+ */
+export interface IDrivenRandomOptions<TSeeded extends boolean = false> {
+  /** Type-only mark: never set at runtime. */
+  readonly [seedSet]?: TSeeded;
   /**
-   * Sets the seed, `0` by default.
+   * Sets the seed every value derives from: a safe integer or a string.
+   * @throws {TypeError} If the seed is not a number or a string.
    * @throws {RangeError} If a number seed is not a safe integer.
    */
-  withSeed(seed: number | string): ISeededRandomProviderBuilder;
-  /** Sets the algorithm, `sfc32` by default. */
-  withAlgorithm(algorithm: IPseudoRandomAlgorithm): ISeededRandomProviderBuilder;
+  withSeed(seed: number | string): IDrivenRandomOptions<true>;
+  /** Sets the pseudorandom algorithm, `sfc32PseudoRandomAlgorithm` by default. */
+  withAlgorithm(algorithm: IPseudoRandomAlgorithm): IDrivenRandomOptions<TSeeded>;
+}
+
+/** Builds a random provider whose values derive from a seed. */
+export interface IDrivenRandomProviderBuilder {
   /** Builds the random provider. */
   create(): ISeededRandomProvider;
 }
@@ -44,23 +57,23 @@ export interface ISeededRandomProviderBuilder {
  * Each call checks its value against its arguments, and throws a `RangeError` if the system
  * provider could not return it.
  */
-export interface IArrangedRandomProviderBuilder<TRoles = unknown> {
+export interface IArrangedRandomOptions<TRoles = unknown> {
+  /** Type-only mark of the declared roles: never set at runtime. */
+  readonly [declaredRoles]?: TRoles;
   /** Declares `generate()`: the number must lie in the call's range. */
-  withFixedGeneratedValue(
-    value: number,
-  ): IConfiguredArrangedRandomProviderBuilder<TRoles & IRandomNumberGenerator>;
+  withFixedGeneratedValue(value: number): IArrangedRandomOptions<TRoles & IRandomNumberGenerator>;
   /** Declares `generate()`: each number must lie in the range of the call that returns it. */
   withGeneratedValueSequence(
     values: readonly number[],
     options?: ISequenceOptions,
-  ): IConfiguredArrangedRandomProviderBuilder<TRoles & IRandomNumberGenerator>;
+  ): IArrangedRandomOptions<TRoles & IRandomNumberGenerator>;
   /**
    * Declares `generateMany()`: the list must hold `count` numbers, each in the call's range,
    * all different when `distinct` is `true`.
    */
   withFixedManyGeneratedValues(
     values: readonly number[],
-  ): IConfiguredArrangedRandomProviderBuilder<TRoles & IRandomManyNumberGenerator>;
+  ): IArrangedRandomOptions<TRoles & IRandomManyNumberGenerator>;
   /**
    * Declares `generateMany()`, one list per call: each list must hold `count` numbers in the
    * range of its call, all different when `distinct` is `true`.
@@ -68,23 +81,21 @@ export interface IArrangedRandomProviderBuilder<TRoles = unknown> {
   withManyGeneratedValuesSequence(
     lists: readonly (readonly number[])[],
     options?: ISequenceOptions,
-  ): IConfiguredArrangedRandomProviderBuilder<TRoles & IRandomManyNumberGenerator>;
+  ): IArrangedRandomOptions<TRoles & IRandomManyNumberGenerator>;
   /** Declares `pick()`: the index must exist in `from`, with chances above 0 if weighted. */
-  withFixedPickedIndex(
-    index: number,
-  ): IConfiguredArrangedRandomProviderBuilder<TRoles & IRandomPicker>;
+  withFixedPickedIndex(index: number): IArrangedRandomOptions<TRoles & IRandomPicker>;
   /** Declares `pick()`: each index must exist in `from`, with chances above 0 if weighted. */
   withPickedIndexSequence(
     indexes: readonly number[],
     options?: ISequenceOptions,
-  ): IConfiguredArrangedRandomProviderBuilder<TRoles & IRandomPicker>;
+  ): IArrangedRandomOptions<TRoles & IRandomPicker>;
   /**
    * Declares `pickMany()` with indexes into `from`: `count` of them, each with chances above 0
    * if weighted, all different when `distinct` is `true`.
    */
   withFixedManyPickedIndexes(
     indexes: readonly number[],
-  ): IConfiguredArrangedRandomProviderBuilder<TRoles & IRandomManyPicker>;
+  ): IArrangedRandomOptions<TRoles & IRandomManyPicker>;
   /**
    * Declares `pickMany()`, one list of indexes into `from` per call: `count` of them, each with
    * chances above 0 if weighted, all different when `distinct` is `true`.
@@ -92,23 +103,19 @@ export interface IArrangedRandomProviderBuilder<TRoles = unknown> {
   withManyPickedIndexesSequence(
     lists: readonly (readonly number[])[],
     options?: ISequenceOptions,
-  ): IConfiguredArrangedRandomProviderBuilder<TRoles & IRandomManyPicker>;
+  ): IArrangedRandomOptions<TRoles & IRandomManyPicker>;
   /** Declares `happens()`: `true` needs chances above 0, `false` chances below certainty. */
-  withFixedHappensOutcome(
-    outcome: boolean,
-  ): IConfiguredArrangedRandomProviderBuilder<TRoles & IRandomEventDecider>;
+  withFixedHappensOutcome(outcome: boolean): IArrangedRandomOptions<TRoles & IRandomEventDecider>;
   /** Declares `happens()`: `true` needs chances above 0, `false` chances below certainty. */
   withHappensOutcomeSequence(
     outcomes: readonly boolean[],
     options?: ISequenceOptions,
-  ): IConfiguredArrangedRandomProviderBuilder<TRoles & IRandomEventDecider>;
+  ): IArrangedRandomOptions<TRoles & IRandomEventDecider>;
   /**
    * Declares `shuffle()` and `toShuffled()` with the source index of each item, e.g. `[2, 0, 1]`.
    * The order must have as many indexes as `from` has items.
    */
-  withFixedShuffleOrder(
-    order: readonly number[],
-  ): IConfiguredArrangedRandomProviderBuilder<TRoles & IRandomShuffler>;
+  withFixedShuffleOrder(order: readonly number[]): IArrangedRandomOptions<TRoles & IRandomShuffler>;
   /**
    * Declares `shuffle()` and `toShuffled()`, which take turns on the same orders. Each order
    * lists the source index of each item, e.g. `[2, 0, 1]`, and must match the length of `from`.
@@ -116,13 +123,11 @@ export interface IArrangedRandomProviderBuilder<TRoles = unknown> {
   withShuffleOrderSequence(
     orders: readonly (readonly number[])[],
     options?: ISequenceOptions,
-  ): IConfiguredArrangedRandomProviderBuilder<TRoles & IRandomShuffler>;
+  ): IArrangedRandomOptions<TRoles & IRandomShuffler>;
 }
 
-/** An arranged builder with at least one role, ready to build. */
-export interface IConfiguredArrangedRandomProviderBuilder<
-  TRoles,
-> extends IArrangedRandomProviderBuilder<TRoles> {
+/** Builds an arranged random provider. */
+export interface IArrangedRandomProviderBuilder<TRoles> {
   /**
    * Builds a provider with exactly the declared roles.
    * @throws {TypeError | RangeError} If a declared value is invalid.
@@ -132,10 +137,23 @@ export interface IConfiguredArrangedRandomProviderBuilder<
 
 /** Chooses how a deterministic random provider draws its values. */
 export interface IDeterministicRandomProviderBuilder {
-  /** Returns the values you declare, fixed or in sequence. */
-  asArranged(): IArrangedRandomProviderBuilder;
-  /** Draws from a seeded algorithm: the same seed gives the same values. */
-  asSeeded(): ISeededRandomProviderBuilder;
+  /**
+   * Returns the values `arrange` declares, fixed or in sequence, e.g.
+   * `(arrange) => arrange.withFixedPickedIndex(2)`. Declare at least one role.
+   * @throws {TypeError} If `arrange` is not a function, or declares no role.
+   */
+  asArranged<TRoles extends object>(
+    arrange: (arrange: IArrangedRandomOptions) => IArrangedRandomOptions<TRoles>,
+  ): IArrangedRandomProviderBuilder<TRoles>;
+  /**
+   * Derives every value from a seeded pseudorandom algorithm, e.g.
+   * `(drive) => drive.withSeed(42)`: the same seed and algorithm give the same values on every
+   * runtime.
+   * @throws {TypeError} If `drive` is not a function, or sets no seed.
+   */
+  asDrivenBy(
+    drive: (drive: IDrivenRandomOptions) => IDrivenRandomOptions<true>,
+  ): IDrivenRandomProviderBuilder;
 }
 
 /** The name of each role, as errors spell it. */
@@ -201,8 +219,8 @@ function role<T, R>(
   return build(createSequenceReader(roleName, declared));
 }
 
-/** Holds each role's declared values, then builds a provider with exactly those roles. */
-class ArrangedRandomProviderBuilder {
+/** Holds each role's declared values. */
+class ArrangedRandomOptions {
   #numbers: ISequenceDeclaration<number> | undefined;
   #numberLists: ISequenceDeclaration<readonly number[]> | undefined;
   #indexes: ISequenceDeclaration<number> | undefined;
@@ -279,33 +297,55 @@ class ArrangedRandomProviderBuilder {
     return this;
   }
 
-  create(): object {
-    const roles = [
-      role(roleNames.numbers, this.#numbers, assertGeneratable, deterministicGenerator),
-      role(roleNames.numberLists, this.#numberLists, assertNumberList, deterministicManyGenerator),
-      role(roleNames.indexes, this.#indexes, assertIndex, deterministicPicker),
-      role(roleNames.indexLists, this.#indexLists, assertIndexList, deterministicManyPicker),
-      role(roleNames.outcomes, this.#outcomes, assertOutcome, deterministicEventDecider),
-      role(roleNames.orders, this.#orders, assertPermutation, deterministicShuffler),
-    ].filter((built) => built !== undefined);
-    if (roles.length === 0) throw new TypeError("Declare at least one role before `create()`");
-    return Object.assign({}, ...roles) as object;
+  /** Builds a provider from the roles declared so far: later declarations don't change it. */
+  creator(): () => object {
+    const numbers = this.#numbers;
+    const numberLists = this.#numberLists;
+    const indexes = this.#indexes;
+    const indexLists = this.#indexLists;
+    const outcomes = this.#outcomes;
+    const orders = this.#orders;
+    if (![numbers, numberLists, indexes, indexLists, outcomes, orders].some(Boolean)) {
+      throw new TypeError(
+        "asArranged() needs at least one role, e.g. (arrange) => arrange.withFixedPickedIndex(0)",
+      );
+    }
+    return () =>
+      Object.assign(
+        {},
+        role(roleNames.numbers, numbers, assertGeneratable, deterministicGenerator),
+        role(roleNames.numberLists, numberLists, assertNumberList, deterministicManyGenerator),
+        role(roleNames.indexes, indexes, assertIndex, deterministicPicker),
+        role(roleNames.indexLists, indexLists, assertIndexList, deterministicManyPicker),
+        role(roleNames.outcomes, outcomes, assertOutcome, deterministicEventDecider),
+        role(roleNames.orders, orders, assertPermutation, deterministicShuffler),
+      ) as object;
   }
 }
 
-class SeededRandomProviderBuilder implements ISeededRandomProviderBuilder {
-  #seed: number | string = 0;
-  #algorithm: IPseudoRandomAlgorithm = sfc32PseudoRandomAlgorithm;
+class DrivenRandomOptions {
+  seed: number | string | undefined;
+  algorithm: IPseudoRandomAlgorithm = sfc32PseudoRandomAlgorithm;
 
   withSeed(seed: number | string): this {
     seedToUint32(seed);
-    this.#seed = seed;
+    this.seed = seed;
     return this;
   }
 
   withAlgorithm(algorithm: IPseudoRandomAlgorithm): this {
-    this.#algorithm = algorithm;
+    this.algorithm = algorithm;
     return this;
+  }
+}
+
+class DrivenRandomProviderBuilder implements IDrivenRandomProviderBuilder {
+  readonly #seed: number | string;
+  readonly #algorithm: IPseudoRandomAlgorithm;
+
+  constructor(seed: number | string, algorithm: IPseudoRandomAlgorithm) {
+    this.#seed = seed;
+    this.#algorithm = algorithm;
   }
 
   create(): ISeededRandomProvider {
@@ -314,17 +354,33 @@ class SeededRandomProviderBuilder implements ISeededRandomProviderBuilder {
   }
 }
 
-class DeterministicRandomProviderBuilder {
-  asArranged(): ArrangedRandomProviderBuilder {
-    return new ArrangedRandomProviderBuilder();
-  }
-
-  asSeeded(): SeededRandomProviderBuilder {
-    return new SeededRandomProviderBuilder();
+/** @throws {TypeError} If `configure` is not a function. */
+function assertConfigure(mode: string, configure: unknown, example: string): void {
+  if (typeof configure !== "function") {
+    throw new TypeError(`${mode}() takes a function, e.g. ${example}`);
   }
 }
 
-/** Starts building a deterministic random provider: arranged or seeded. */
+class DeterministicRandomProviderBuilder {
+  asArranged(arrange: (arrange: ArrangedRandomOptions) => unknown): { create(): object } {
+    assertConfigure("asArranged", arrange, "(arrange) => arrange.withFixedPickedIndex(0)");
+    const options = new ArrangedRandomOptions();
+    arrange(options);
+    return { create: options.creator() };
+  }
+
+  asDrivenBy(drive: (drive: DrivenRandomOptions) => unknown): DrivenRandomProviderBuilder {
+    assertConfigure("asDrivenBy", drive, "(drive) => drive.withSeed(42)");
+    const options = new DrivenRandomOptions();
+    drive(options);
+    if (options.seed === undefined) {
+      throw new TypeError("asDrivenBy() needs a seed, e.g. (drive) => drive.withSeed(42)");
+    }
+    return new DrivenRandomProviderBuilder(options.seed, options.algorithm);
+  }
+}
+
+/** Starts building a deterministic random provider: arranged, or driven by a seed. */
 export function createDeterministicRandomProvider(): IDeterministicRandomProviderBuilder {
   return new DeterministicRandomProviderBuilder() as unknown as IDeterministicRandomProviderBuilder;
 }
