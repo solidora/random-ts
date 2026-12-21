@@ -3,13 +3,19 @@ import { isSecureRandomSource, type ISecureRandomSource } from "@solidora/core";
 import { mathRandomUint32, secureUint32, uint32Source } from "./sources.ts";
 import type { IRandomProvider, ISecureRandomProvider } from "./types.ts";
 
-/** Options of the native mode that draws from a secure source. */
-export interface INativeSecureOptions {
+declare const secure: unique symbol;
+
+/** Configures `asNative()`. `TSecure` turns `true` once a secure source is set. */
+export interface INativeRandomOptions<TSecure extends boolean = false> {
+  /** Type-only mark: never set at runtime. */
+  readonly [secure]?: TSecure;
   /**
-   * A native cryptographically secure byte source, such as the `secureRandomness` of a native
-   * `@solidora/cryptography` provider. A deterministic source is refused.
+   * Draws every value from this native cryptographically secure byte source, such as the
+   * `secureRandomness` of a native `@solidora/cryptography` provider, never from `Math.random`.
+   * A deterministic source is refused.
+   * @throws {TypeError} If `source` is not a native secure source.
    */
-  readonly secureSource: ISecureRandomSource;
+  withSecureSource(source: ISecureRandomSource): INativeRandomOptions<true>;
 }
 
 /** Starts building a native random provider: pick the mode first. */
@@ -17,10 +23,13 @@ export interface IRandomProviderBuilder {
   /** Draws every value from `Math.random`. Not meant for cryptographic use. */
   asNative(): INativeRandomProviderBuilder;
   /**
-   * Draws every value from `secureSource`, a native cryptographically secure source.
-   * @throws {TypeError} If `secureSource` is not a native secure source.
+   * Draws every value from the secure source `configure` sets, e.g.
+   * `(native) => native.withSecureSource(cryptography.secureRandomness)`.
+   * @throws {TypeError} If `configure` is not a function, or sets no secure source.
    */
-  asNative(options: INativeSecureOptions): ISecureRandomProviderBuilder;
+  asNative(
+    configure: (native: INativeRandomOptions) => INativeRandomOptions<true>,
+  ): ISecureRandomProviderBuilder;
 }
 
 /** Builds a random provider drawing from `Math.random`. */
@@ -55,26 +64,46 @@ class SecureRandomProviderBuilder implements ISecureRandomProviderBuilder {
   }
 }
 
-class RandomProviderBuilder implements IRandomProviderBuilder {
-  asNative(): INativeRandomProviderBuilder;
-  asNative(options: INativeSecureOptions): ISecureRandomProviderBuilder;
-  asNative(
-    options?: INativeSecureOptions,
-  ): INativeRandomProviderBuilder | ISecureRandomProviderBuilder {
-    if (options === undefined) return new NativeRandomProviderBuilder();
-    if (!isSecureRandomSource(options?.secureSource)) {
+class NativeRandomOptions {
+  source: ISecureRandomSource | undefined;
+
+  withSecureSource(source: ISecureRandomSource): this {
+    if (!isSecureRandomSource(source)) {
       throw new TypeError(
-        "asNative() needs a native secure source, such as the secureRandomness of a native @solidora/cryptography provider; a deterministic source is refused",
+        "withSecureSource() needs a native secure source, such as the secureRandomness of a native @solidora/cryptography provider; a deterministic source is refused",
       );
     }
-    return new SecureRandomProviderBuilder(options.secureSource);
+    this.source = source;
+    return this;
+  }
+}
+
+class RandomProviderBuilder {
+  asNative(
+    configure?: (native: NativeRandomOptions) => unknown,
+  ): INativeRandomProviderBuilder | ISecureRandomProviderBuilder {
+    if (configure === undefined) return new NativeRandomProviderBuilder();
+    if (typeof configure !== "function") {
+      throw new TypeError(
+        "asNative() takes nothing, or a function, e.g. (native) => native.withSecureSource(source)",
+      );
+    }
+    const options = new NativeRandomOptions();
+    configure(options);
+    if (options.source === undefined) {
+      throw new TypeError(
+        "asNative() needs a secure source, e.g. (native) => native.withSecureSource(source)",
+      );
+    }
+    return new SecureRandomProviderBuilder(options.source);
   }
 }
 
 /**
  * Starts building a native random provider: `asNative()` draws from `Math.random`,
- * `asNative({ secureSource })` from a native cryptographically secure source.
+ * `asNative((native) => native.withSecureSource(source))` from a native cryptographically secure
+ * source only.
  */
 export function createRandomProvider(): IRandomProviderBuilder {
-  return new RandomProviderBuilder();
+  return new RandomProviderBuilder() as IRandomProviderBuilder;
 }

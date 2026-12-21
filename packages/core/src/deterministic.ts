@@ -1,4 +1,4 @@
-/** Deterministic random providers: arranged and seeded. Deterministic is a property,
+/** Deterministic random providers: arranged, or driven by a seed. Deterministic is a property,
  * not a test-only label: seeded providers suit production too, for games or simulations.
  * @module */
 export { createDeterministicRandomProvider as createRandomProvider } from "./deterministic-builder.ts";
@@ -7,10 +7,11 @@ export {
   sfc32PseudoRandomAlgorithm,
 } from "./pseudo-random-algorithms.ts";
 export type {
+  IArrangedRandomOptions,
   IArrangedRandomProviderBuilder,
-  IConfiguredArrangedRandomProviderBuilder,
   IDeterministicRandomProviderBuilder,
-  ISeededRandomProviderBuilder,
+  IDrivenRandomOptions,
+  IDrivenRandomProviderBuilder,
 } from "./deterministic-builder.ts";
 export type { ISequenceOptions, SequenceExhaustionBehavior } from "@solidora/core";
 export type {
