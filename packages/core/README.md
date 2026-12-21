@@ -54,7 +54,11 @@ const loot = new LootTable(createRandomProvider().asNative().create());
 ```ts
 import { createRandomProvider } from "@solidora/random/deterministic";
 
-const loot = new LootTable(createRandomProvider().asArranged().withFixedPickedIndex(2).create());
+const loot = new LootTable(
+  createRandomProvider()
+    .asArranged((arrange) => arrange.withFixedPickedIndex(2))
+    .create(),
+);
 expect(loot.drop()).toBe("epic");
 ```
 
@@ -183,13 +187,17 @@ class Board {
 }
 
 // In a test, with createRandomProvider from "@solidora/random/deterministic":
-const board = new Board(createRandomProvider().asArranged().withFixedGeneratedValue(4).create());
+const board = new Board(
+  createRandomProvider()
+    .asArranged((arrange) => arrange.withFixedGeneratedValue(4))
+    .create(),
+);
 expect(board.move(10)).toBe(14);
 ```
 
 ## Secure randomness
 
-`createRandomProvider().asNative().create()` draws from `Math.random`: fast and fine for games, jitter or sampling, but guessable. Where values must not be guessed, such as tokens, identifiers or keys, pass a native secure source to `asNative()`. The `secureRandomness` of a native [`@solidora/cryptography`](https://jsr.io/@solidora/cryptography) provider is one:
+`createRandomProvider().asNative().create()` draws from `Math.random`: fast and fine for games, jitter or sampling, but guessable. Where values must not be guessed, such as tokens, identifiers or keys, have `asNative()` draw only from a native secure source. The `secureRandomness` of a native [`@solidora/cryptography`](https://jsr.io/@solidora/cryptography) provider is one:
 
 ```ts
 import { createCryptographyProvider } from "@solidora/cryptography";
@@ -197,7 +205,7 @@ import { createRandomProvider, type ISecureRandomProvider } from "@solidora/rand
 
 const cryptography = createCryptographyProvider().asNative().create();
 const random = createRandomProvider()
-  .asNative({ secureSource: cryptography.secureRandomness })
+  .asNative((native) => native.withSecureSource(cryptography.secureRandomness))
   .create();
 
 class InviteCodes {
@@ -205,7 +213,7 @@ class InviteCodes {
 }
 ```
 
-A deterministic cryptography provider's `secureRandomness` returns declared bytes, so `asNative()` refuses it: it fails to compile, and throws a `TypeError` at runtime. The provider reads 1024 bytes at a time. It has every method of `IRandomProvider`, and only `asNative({ secureSource })` builds an `ISecureRandomProvider`: code that asks for one rejects a `Math.random` or seeded provider at compile time.
+Every value then comes from that source, never from `Math.random`. A deterministic cryptography provider's `secureRandomness` returns declared bytes, so `withSecureSource()` refuses it: it fails to compile, and throws a `TypeError` at runtime. The provider reads 1024 bytes at a time. It has every method of `IRandomProvider`, and only `withSecureSource()` builds an `ISecureRandomProvider`: code that asks for one rejects a `Math.random` or seeded provider at compile time.
 
 ## Deterministic providers
 
@@ -214,7 +222,7 @@ It can suit production code that must be reproducible, such as games, simulation
 
 ### Arranged
 
-`asArranged()` builds test doubles that return the values you declare. Each role has a fixed method and a sequence method:
+`asArranged()` builds test doubles that return the values you declare in its function. Each role has a fixed method and a sequence method:
 
 | declares                    | fixed                                  | sequence                                         |
 | --------------------------- | -------------------------------------- | ------------------------------------------------ |
@@ -241,9 +249,11 @@ Fixed and sequence roles mix on one provider. Declaring a role twice keeps the l
 import { createRandomProvider } from "@solidora/random/deterministic";
 
 const random = createRandomProvider()
-  .asArranged()
-  .withGeneratedValueSequence([1, 6], { whenExhausted: "repeatLast" })
-  .withFixedShuffleOrder([2, 0, 1])
+  .asArranged((arrange) =>
+    arrange
+      .withGeneratedValueSequence([1, 6], { whenExhausted: "repeatLast" })
+      .withFixedShuffleOrder([2, 0, 1]),
+  )
   .create();
 
 random.generate({ atLeast: 1, atMost: 6, as: "whole" }); // 1
@@ -256,7 +266,7 @@ A declared value must be one the system provider could return for the same call,
 
 ### Seeded
 
-`asSeeded()` draws from a pseudorandom generator. The same seed gives the same values on every runtime. A release that changes seeded values is a breaking change and says so in the changelog.
+`asDrivenBy((drive) => drive.withSeed(seed))` derives every value from a seeded pseudorandom generator. The same seed gives the same values on every runtime. A release that changes seeded values is a breaking change and says so in the changelog.
 
 ```ts
 import {
@@ -264,24 +274,24 @@ import {
   mulberry32PseudoRandomAlgorithm,
 } from "@solidora/random/deterministic";
 
-const random = createRandomProvider().asSeeded().withSeed(42).create();
+const random = createRandomProvider()
+  .asDrivenBy((drive) => drive.withSeed(42))
+  .create();
 const level = createRandomProvider()
-  .asSeeded()
-  .withSeed("level-1")
-  .withAlgorithm(mulberry32PseudoRandomAlgorithm)
+  .asDrivenBy((drive) => drive.withSeed("level-1").withAlgorithm(mulberry32PseudoRandomAlgorithm))
   .create();
 
 random.seed; // 42
 random.algorithm.name; // "sfc32"
 ```
 
-- The seed is a safe integer or a string, `0` by default. Without `withSeed()`, the provider is still deterministic. To vary runs, pass a seed explicitly and log it, for example `withSeed(Date.now())`, so a failing run can be replayed.
+- `withSeed()` is required: a safe integer or a string. To vary runs, pass a changing seed and log it, for example `withSeed(Date.now())`, so a failing run can be replayed.
 - Each value produced uses the generator once or more, even when the result is forced (a range of one value, a single item, a certain event). So adding or removing a call shifts the values after it, whatever that call returns.
-- The algorithm is `sfc32` by default, and that default will not change. `mulberry32` is smaller and faster, with a shorter period. Algorithms are passed as values, so a bundle only holds the ones it imports.
+- `withAlgorithm()` is optional: `sfc32` by default, and that default will not change. `mulberry32` is smaller and faster, with a shorter period. Algorithms are passed as values, so a bundle only holds the ones it imports.
 
 ### Call order
 
-Builder methods come after `asArranged()` or `asSeeded()`, in any order. `withSeed()` and `withAlgorithm()` only exist after `asSeeded()`.
+Every builder starts with its mode, then `create()`. A mode that needs configuring takes a function, and the `with…()` calls inside it configure that mode only, in any order: `asNative((native) => native.withSecureSource(source))`, `asArranged((arrange) => arrange.withFixed…(…).with…Sequence(…))`, `asDrivenBy((drive) => drive.withSeed(seed))`. It must set what the mode needs (a secure source, a role, a seed), or it fails to compile. The function runs once, when the mode is chosen.
 
 ## Example: retry with exponential backoff and jitter
 
@@ -311,7 +321,7 @@ export async function retry<T>(
 }
 ```
 
-In a test, `createRandomProvider().asArranged().withGeneratedValueSequence([50, 100, 200]).create()` from `@solidora/random/deterministic` declares the three delays, and throws if one of them falls outside its cap or a fourth delay is needed.
+In a test, `createRandomProvider().asArranged((arrange) => arrange.withGeneratedValueSequence([50, 100, 200])).create()` from `@solidora/random/deterministic` declares the three delays, and throws if one of them falls outside its cap or a fourth delay is needed.
 
 ## Compatibility
 

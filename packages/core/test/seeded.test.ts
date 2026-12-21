@@ -1,6 +1,8 @@
 import { describe, expect, test } from "vite-plus/test";
 import {
   createRandomProvider,
+  type IDrivenRandomOptions,
+  type IPseudoRandomAlgorithm,
   type ISeededRandomProvider,
   mulberry32PseudoRandomAlgorithm,
   sfc32PseudoRandomAlgorithm,
@@ -8,12 +10,19 @@ import {
 import { describeRandomProviderContract } from "./contract.ts";
 import { expectUniform } from "./statistics.ts";
 
-const seeded = () => createRandomProvider().asSeeded();
+const driven = (options: { seed: number | string; algorithm?: IPseudoRandomAlgorithm }) =>
+  createRandomProvider()
+    .asDrivenBy((drive) =>
+      options.algorithm === undefined
+        ? drive.withSeed(options.seed)
+        : drive.withSeed(options.seed).withAlgorithm(options.algorithm),
+    )
+    .create();
 const d6 = { atLeast: 1, atMost: 6, as: "whole" } as const;
 
-describeRandomProviderContract("Seeded sfc32 provider", () => seeded().withSeed(42).create());
+describeRandomProviderContract("Seeded sfc32 provider", () => driven({ seed: 42 }));
 describeRandomProviderContract("Seeded mulberry32 provider", () =>
-  seeded().withSeed(42).withAlgorithm(mulberry32PseudoRandomAlgorithm).create(),
+  driven({ seed: 42, algorithm: mulberry32PseudoRandomAlgorithm }),
 );
 
 // Golden values: a seed must draw the same values in every release.
@@ -34,13 +43,13 @@ describe("Golden values", () => {
     expect(expected.map(() => next())).toEqual(expected);
   });
 
-  test("the default provider: sfc32, seed 0", () => {
-    const provider = seeded().create();
+  test("sfc32 with seed 0", () => {
+    const provider = driven({ seed: 0 });
     expect([1, 2, 3, 4, 5].map(() => provider.generate(d6))).toEqual([3, 3, 1, 5, 2]);
   });
 
   test("fractional draws", () => {
-    const provider = seeded().withSeed(42).create();
+    const provider = driven({ seed: 42 });
     const range = { atLeast: 0, below: 1, as: "fractional" } as const;
     expect([1, 2, 3].map(() => provider.generate(range))).toEqual([
       0.13822577589763485, 0.05910691206164831, 0.5018586691787451,
@@ -48,16 +57,13 @@ describe("Golden values", () => {
   });
 
   test("string seeds with mulberry32", () => {
-    const provider = seeded()
-      .withSeed("hello")
-      .withAlgorithm(mulberry32PseudoRandomAlgorithm)
-      .create();
+    const provider = driven({ seed: "hello", algorithm: mulberry32PseudoRandomAlgorithm });
     const range = { atLeast: 1, atMost: 100, as: "whole" } as const;
     expect([1, 2, 3, 4, 5].map(() => provider.generate(range))).toEqual([12, 39, 41, 47, 39]);
   });
 
   test("whole draws beyond 32 bits, shuffle, pick and happens", () => {
-    const provider = seeded().withSeed(7).create();
+    const provider = driven({ seed: 7 });
     const range = { atLeast: 0, atMost: 2 ** 40, as: "whole" } as const;
     expect([provider.generate(range), provider.generate(range)]).toEqual([
       104939627925, 567864375479,
@@ -69,7 +75,7 @@ describe("Golden values", () => {
   });
 
   test("generateMany and pickMany", () => {
-    const provider = seeded().withSeed(42).create();
+    const provider = driven({ seed: 42 });
     expect(provider.generateMany({ count: 5, atLeast: 1, atMost: 6, as: "whole" })).toEqual([
       2, 2, 1, 3, 5,
     ]);
@@ -94,10 +100,7 @@ describe("Golden values", () => {
   });
 
   test("pickMany of every item with mulberry32 and a string seed", () => {
-    const provider = seeded()
-      .withSeed("hello")
-      .withAlgorithm(mulberry32PseudoRandomAlgorithm)
-      .create();
+    const provider = driven({ seed: "hello", algorithm: mulberry32PseudoRandomAlgorithm });
     expect(provider.pickMany({ from: [1, 2, 3, 4, 5, 6], count: 6, distinct: true })).toEqual([
       2, 5, 3, 1, 4, 6,
     ]);
@@ -117,7 +120,7 @@ function counted(seed: number) {
       };
     },
   };
-  const provider = seeded().withSeed(seed).withAlgorithm(algorithm).create();
+  const provider = driven({ seed: seed, algorithm: algorithm });
   return { provider, words: () => words };
 }
 
@@ -178,23 +181,23 @@ describe("Distinct draws match a shuffle", () => {
   test.each([0, 1, 2, 3, 42, 1000])("with seed %i", (seed) => {
     for (const count of [0, 1, 3, 9, 10]) {
       const range = Array.from({ length: 10 }, (_, i) => i + 1);
-      const shuffled = seeded().withSeed(seed).create().toShuffled({ from: range });
-      const drawn = seeded()
-        .withSeed(seed)
-        .create()
-        .generateMany({ count, atLeast: 1, atMost: 10, as: "whole", distinct: true });
-      const picked = seeded()
-        .withSeed(seed)
-        .create()
-        .pickMany({ from: range, count, distinct: true });
+      const shuffled = driven({ seed: seed }).toShuffled({ from: range });
+      const drawn = driven({ seed: seed }).generateMany({
+        count,
+        atLeast: 1,
+        atMost: 10,
+        as: "whole",
+        distinct: true,
+      });
+      const picked = driven({ seed: seed }).pickMany({ from: range, count, distinct: true });
       expect(drawn).toEqual(shuffled.slice(10 - count));
       expect(picked).toEqual(shuffled.slice(10 - count));
     }
   });
 
   test("without distinct, many draws are single draws in a row", () => {
-    const many = seeded().withSeed(5).create();
-    const single = seeded().withSeed(5).create();
+    const many = driven({ seed: 5 });
+    const single = driven({ seed: 5 });
     expect(many.generateMany({ count: 4, atLeast: 0, below: 1, as: "fractional" })).toEqual(
       [1, 2, 3, 4].map(() => single.generate({ atLeast: 0, below: 1, as: "fractional" })),
     );
@@ -213,31 +216,20 @@ describe("Seeded provider", () => {
     Array.from({ length: 20 }, () => provider.generate(d6));
 
   test("the same seed draws the same values", () => {
-    expect(draws(seeded().withSeed(42).create())).toEqual(draws(seeded().withSeed(42).create()));
+    expect(draws(driven({ seed: 42 }))).toEqual(draws(driven({ seed: 42 })));
   });
 
   test("different seeds draw different values", () => {
-    expect(draws(seeded().withSeed(1).create())).not.toEqual(draws(seeded().withSeed(2).create()));
-    expect(draws(seeded().withSeed(-1).create())).not.toEqual(
-      draws(
-        seeded()
-          .withSeed(2 ** 32 - 1)
-          .create(),
-      ),
-    );
-    expect(draws(seeded().withSeed("a").create())).not.toEqual(
-      draws(seeded().withSeed("b").create()),
-    );
+    expect(draws(driven({ seed: 1 }))).not.toEqual(draws(driven({ seed: 2 })));
+    expect(draws(driven({ seed: -1 }))).not.toEqual(draws(driven({ seed: 2 ** 32 - 1 })));
+    expect(draws(driven({ seed: "a" }))).not.toEqual(draws(driven({ seed: "b" })));
   });
 
   test("exposes its seed and algorithm", () => {
-    const byDefault = seeded().create();
+    const byDefault = driven({ seed: 0 });
     expect(byDefault.seed).toBe(0);
     expect(byDefault.algorithm).toBe(sfc32PseudoRandomAlgorithm);
-    const configured = seeded()
-      .withSeed("level-1")
-      .withAlgorithm(mulberry32PseudoRandomAlgorithm)
-      .create();
+    const configured = driven({ seed: "level-1", algorithm: mulberry32PseudoRandomAlgorithm });
     expect(configured.seed).toBe("level-1");
     expect(configured.algorithm.name).toBe("mulberry32");
   });
@@ -248,19 +240,52 @@ describe("Seeded provider", () => {
     [2 ** 53, RangeError],
     [{}, TypeError],
   ])("rejects the seed %o", (seed, error) => {
-    expect(() => seeded().withSeed(seed as number)).toThrow(error);
+    expect(() =>
+      createRandomProvider().asDrivenBy((drive) => drive.withSeed(seed as number)),
+    ).toThrow(error);
   });
 
-  test("withSeed and withAlgorithm come in any order", () => {
-    const a = seeded().withSeed(3).withAlgorithm(mulberry32PseudoRandomAlgorithm).create();
-    const b = seeded().withAlgorithm(mulberry32PseudoRandomAlgorithm).withSeed(3).create();
+  test("rejects a function that sets no seed", () => {
+    const noSeed = (drive: IDrivenRandomOptions) =>
+      drive.withAlgorithm(mulberry32PseudoRandomAlgorithm) as unknown as IDrivenRandomOptions<true>;
+    expect(() => createRandomProvider().asDrivenBy(noSeed)).toThrow(
+      new TypeError("asDrivenBy() needs a seed, e.g. (drive) => drive.withSeed(42)"),
+    );
+  });
+
+  test.each([[undefined], [{ seed: 42 }]])("rejects %o in place of a function", (drive) => {
+    expect(() => createRandomProvider().asDrivenBy(drive as never)).toThrow(
+      new TypeError("asDrivenBy() takes a function, e.g. (drive) => drive.withSeed(42)"),
+    );
+  });
+
+  test("withSeed and withAlgorithm come in any order, and the last seed wins", () => {
+    const a = createRandomProvider()
+      .asDrivenBy((drive) => drive.withSeed(3).withAlgorithm(mulberry32PseudoRandomAlgorithm))
+      .create();
+    const b = createRandomProvider()
+      .asDrivenBy((drive) =>
+        drive.withAlgorithm(mulberry32PseudoRandomAlgorithm).withSeed(1).withSeed(3),
+      )
+      .create();
     expect(draws(a)).toEqual(draws(b));
+  });
+
+  test("calls made after asDrivenBy() returns change nothing", () => {
+    let kept: IDrivenRandomOptions | undefined;
+    const builder = createRandomProvider().asDrivenBy((drive) => {
+      kept = drive;
+      return drive.withSeed(3);
+    });
+    kept!.withSeed(4).withAlgorithm(mulberry32PseudoRandomAlgorithm);
+    expect(builder.create().seed).toBe(3);
+    expect(builder.create().algorithm).toBe(sfc32PseudoRandomAlgorithm);
   });
 
   test.each([sfc32PseudoRandomAlgorithm, mulberry32PseudoRandomAlgorithm])(
     "%o draws evenly",
     (algorithm) => {
-      const provider = seeded().withSeed(123).withAlgorithm(algorithm).create();
+      const provider = driven({ seed: 123, algorithm: algorithm });
       expectUniform(() => provider.generate({ atLeast: 0, atMost: 9, as: "whole" }), 10);
       expectUniform(() => provider.pick({ from: [0, 1, 2, 3, 4, 5] }), 6);
     },

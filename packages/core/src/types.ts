@@ -136,9 +136,9 @@ export interface IPseudoRandomAlgorithm {
 
 /** What a seeded provider was built with. */
 export interface ISeededRandom {
-  /** The seed given to `withSeed()`, `0` by default. */
+  /** The seed given to `asDrivenBy()`. */
   get seed(): number | string;
-  /** The algorithm given to `withAlgorithm()`, `sfc32` by default. */
+  /** The algorithm given to `asDrivenBy()`, `sfc32` by default. */
   get algorithm(): IPseudoRandomAlgorithm;
 }
 
@@ -148,9 +148,10 @@ export interface ISeededRandomProvider extends IRandomProvider, ISeededRandom {}
 declare const secureSource: unique symbol;
 
 /**
- * A provider drawing from a cryptographically secure source, built only by
- * `createRandomProvider().asNative({ secureSource }).create()`. Accept this type where randomness must not
- * be guessable (tokens, identifiers, keys); a plain `IRandomProvider` doesn't fit it.
+ * A provider drawing from a cryptographically secure source only, built by
+ * `createRandomProvider().asNative((native) => native.withSecureSource(source)).create()`. Accept
+ * this type where randomness must not be guessable (tokens, identifiers, keys); a plain
+ * `IRandomProvider` doesn't fit it.
  */
 export interface ISecureRandomProvider extends IRandomProvider {
   /** Type-only mark: never set at runtime. */

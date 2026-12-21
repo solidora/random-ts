@@ -10,4 +10,9 @@ const secureSource = {
     globalThis.crypto.getRandomValues(new Uint8Array(length)),
   "solidora.secureSource": true,
 } as const;
-exerciseProvider("secure", createRandomProvider().asNative({ secureSource }).create());
+exerciseProvider(
+  "secure",
+  createRandomProvider()
+    .asNative((native) => native.withSecureSource(secureSource))
+    .create(),
+);

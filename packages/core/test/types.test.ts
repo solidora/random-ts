@@ -1,5 +1,9 @@
 import { expect, expectTypeOf, test } from "vite-plus/test";
-import { createRandomProvider as createSystem, type ISecureRandomProvider } from "../src/index.ts";
+import {
+  createRandomProvider as createSystem,
+  type INativeRandomOptions,
+  type ISecureRandomProvider,
+} from "../src/index.ts";
 import {
   createRandomProvider,
   type IRandomEventDecider,
@@ -9,7 +13,11 @@ import {
   type IRandomPicker,
   type IRandomShuffler,
   type IRandomProvider,
+  type IArrangedRandomOptions,
+  type IDrivenRandomOptions,
   type ISeededRandomProvider,
+  mulberry32PseudoRandomAlgorithm,
+  sfc32PseudoRandomAlgorithm,
 } from "../src/deterministic.ts";
 
 // These tests run in the type checker (`vp check`): each @ts-expect-error must stay an error.
@@ -63,85 +71,111 @@ test("happens takes chances and outOf, or probability, not both", () => {
 
 test("builders return the provider type their configuration calls for", () => {
   expectTypeOf(createSystem().asNative().create()).toEqualTypeOf<IRandomProvider>();
-  expectTypeOf(createRandomProvider().asSeeded().create()).toEqualTypeOf<ISeededRandomProvider>();
-  expectTypeOf(
-    createRandomProvider().asSeeded().withSeed(1).create(),
-  ).toEqualTypeOf<ISeededRandomProvider>();
-  // @ts-expect-error withAlgorithm exists only on the seeded builder
-  expect(() => createRandomProvider().asArranged().withAlgorithm);
+  const seeded = createRandomProvider().asDrivenBy((drive) => drive.withSeed(1));
+  expectTypeOf(seeded.create()).toEqualTypeOf<ISeededRandomProvider>();
+  const both = createRandomProvider().asDrivenBy((drive) =>
+    drive.withAlgorithm(mulberry32PseudoRandomAlgorithm).withSeed("a"),
+  );
+  expectTypeOf(both.create()).toEqualTypeOf<ISeededRandomProvider>();
+  const noSeed = (drive: IDrivenRandomOptions) => drive.withAlgorithm(sfc32PseudoRandomAlgorithm);
+  // @ts-expect-error the seed is required
+  expect(() => createRandomProvider().asDrivenBy(noSeed));
+  // @ts-expect-error asDrivenBy takes a function
+  expect(() => createRandomProvider().asDrivenBy());
+  // @ts-expect-error asSeeded became asDrivenBy((drive) => drive.withSeed(seed))
+  expect(() => createRandomProvider().asSeeded);
+  // @ts-expect-error the seed and algorithm belong inside asDrivenBy
+  expect(() => seeded.withSeed);
   // @ts-expect-error there is no range on builders
   expect(() => createSystem().withRange);
 });
 
 test("arranged providers have exactly the declared roles", () => {
-  const arranged = createRandomProvider().asArranged();
+  const arrange = <TRoles extends object>(
+    declare: (arrange: IArrangedRandomOptions) => IArrangedRandomOptions<TRoles>,
+  ) => createRandomProvider().asArranged(declare).create();
   expectTypeOf(
-    arranged.withFixedGeneratedValue(1).create(),
+    arrange((a) => a.withFixedGeneratedValue(1)),
   ).toEqualTypeOf<IRandomNumberGenerator>();
-  expectTypeOf(arranged.withFixedPickedIndex(0).create()).toEqualTypeOf<IRandomPicker>();
+  expectTypeOf(arrange((a) => a.withFixedPickedIndex(0))).toEqualTypeOf<IRandomPicker>();
   expectTypeOf(
-    arranged.withFixedHappensOutcome(true).create(),
+    arrange((a) => a.withFixedHappensOutcome(true)),
   ).toEqualTypeOf<IRandomEventDecider>();
-  expectTypeOf(arranged.withFixedShuffleOrder([0]).create()).toEqualTypeOf<IRandomShuffler>();
+  expectTypeOf(arrange((a) => a.withFixedShuffleOrder([0]))).toEqualTypeOf<IRandomShuffler>();
   expectTypeOf(
-    arranged.withFixedManyGeneratedValues([1]).create(),
+    arrange((a) => a.withFixedManyGeneratedValues([1])),
   ).toEqualTypeOf<IRandomManyNumberGenerator>();
   expectTypeOf(
-    arranged.withFixedManyPickedIndexes([0]).create(),
+    arrange((a) => a.withFixedManyPickedIndexes([0])),
   ).toEqualTypeOf<IRandomManyPicker>();
   expectTypeOf(
-    arranged.withFixedGeneratedValue(1).withPickedIndexSequence([0]).create(),
+    arrange((a) => a.withFixedGeneratedValue(1).withPickedIndexSequence([0])),
   ).toEqualTypeOf<IRandomNumberGenerator & IRandomPicker>();
-  const full = createRandomProvider()
-    .asArranged()
-    .withGeneratedValueSequence([1])
-    .withManyGeneratedValuesSequence([[1]], { whenExhausted: "cycle" })
-    .withPickedIndexSequence([0], { whenExhausted: "repeatLast" })
-    .withManyPickedIndexesSequence([[0]])
-    .withHappensOutcomeSequence([true], { whenExhausted: "throw" })
-    .withShuffleOrderSequence([[0]])
-    .create();
+  const full = arrange((a) =>
+    a
+      .withGeneratedValueSequence([1])
+      .withManyGeneratedValuesSequence([[1]], { whenExhausted: "cycle" })
+      .withPickedIndexSequence([0], { whenExhausted: "repeatLast" })
+      .withManyPickedIndexesSequence([[0]])
+      .withHappensOutcomeSequence([true], { whenExhausted: "throw" })
+      .withShuffleOrderSequence([[0]]),
+  );
   expectTypeOf(full).toExtend<IRandomProvider>();
 
-  const generatorOnly = arranged.withFixedGeneratedValue(1).create();
+  const generatorOnly = arrange((a) => a.withFixedGeneratedValue(1));
   // @ts-expect-error pick was not declared
   expect(() => generatorOnly.pick);
+  const nothing = (a: IArrangedRandomOptions) => a;
   // @ts-expect-error nothing declared, nothing to create
-  expect(() => arranged.create);
+  expect(() => createRandomProvider().asArranged(nothing));
+  const a = {} as IArrangedRandomOptions;
   // @ts-expect-error a fixed role takes one value, not a list
-  expect(() => arranged.withFixedGeneratedValue([1]));
+  expect(() => a.withFixedGeneratedValue([1]));
   // @ts-expect-error a sequence takes a list
-  expect(() => arranged.withGeneratedValueSequence(1));
+  expect(() => a.withGeneratedValueSequence(1));
   // @ts-expect-error a fixed role takes one list, not a list of lists
-  expect(() => arranged.withFixedManyGeneratedValues([[1]]));
+  expect(() => a.withFixedManyGeneratedValues([[1]]));
   // @ts-expect-error whenExhausted only knows throw, cycle and repeatLast
-  expect(() => arranged.withGeneratedValueSequence([1], { whenExhausted: "loop" }));
+  expect(() => a.withGeneratedValueSequence([1], { whenExhausted: "loop" }));
   // @ts-expect-error fixed roles take no sequence options
-  expect(() => arranged.withFixedGeneratedValue(1, { whenExhausted: "cycle" }));
+  expect(() => a.withFixedGeneratedValue(1, { whenExhausted: "cycle" }));
+  const picker = createRandomProvider().asArranged((b) => b.withFixedPickedIndex(0));
+  // @ts-expect-error declarations live inside asArranged, not on its builder
+  expect(() => picker.withFixedPickedIndex);
   // @ts-expect-error asFixed and asSequential became asArranged
   expect(() => createRandomProvider().asFixed);
 });
 
-test("only asNative({ secureSource }) builds an ISecureRandomProvider", () => {
+test("only asNative with withSecureSource builds an ISecureRandomProvider", () => {
   const generateBytes = ({ length }: { length: number }) => new Uint8Array(length);
   const secureSource = { generateBytes, "solidora.secureSource": true } as const;
-  const secure = createSystem().asNative({ secureSource }).create();
+  const secure = createSystem()
+    .asNative((native) => native.withSecureSource(secureSource))
+    .create();
   expectTypeOf(secure).toExtend<IRandomProvider>();
   expectTypeOf(createSystem().asNative().create()).toEqualTypeOf<IRandomProvider>();
   const needsSecure = (random: ISecureRandomProvider): ISecureRandomProvider => random;
   expect(needsSecure(secure)).toBe(secure);
   // @ts-expect-error a Math.random provider is not secure
   expect(needsSecure(createSystem().asNative().create()));
+  const seeded = createRandomProvider()
+    .asDrivenBy((drive) => drive.withSeed(1))
+    .create();
   // @ts-expect-error a seeded provider is not secure
-  expect(needsSecure(createRandomProvider().asSeeded().create()));
+  expect(needsSecure(seeded));
+  const noSource = (native: INativeRandomOptions) => native;
+  // @ts-expect-error a function that sets no source builds nothing secure
+  expect(() => createSystem().asNative(noSource));
 });
 
 test("asNative refuses an unmarked source, such as deterministic bytes", () => {
   const deterministicBytes = {
     generateBytes: ({ length }: { length: number }) => new Uint8Array(length),
   };
-  // @ts-expect-error the source lacks the native secure source mark
-  expect(() => createSystem().asNative({ secureSource: deterministicBytes })).toThrow(TypeError);
+  const configure = (native: INativeRandomOptions) =>
+    // @ts-expect-error the source lacks the native secure source mark
+    native.withSecureSource(deterministicBytes);
+  expect(() => createSystem().asNative(configure)).toThrow(TypeError);
 });
 
 test("the native builder needs a mode before create()", () => {

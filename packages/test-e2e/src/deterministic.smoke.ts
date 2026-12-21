@@ -6,24 +6,29 @@ import {
 import { checkSame, exerciseProvider, step } from "./scenario.ts";
 
 const d6 = { atLeast: 1, atMost: 6, as: "whole" } as const;
-const seeded = () => createRandomProvider().asSeeded();
+const driven = (seed: number | string) =>
+  createRandomProvider()
+    .asDrivenBy((drive) => drive.withSeed(seed))
+    .create();
 const draws = (provider: { generate: (range: typeof d6) => number }) =>
   [1, 2, 3, 4, 5].map(() => provider.generate(d6));
 
-exerciseProvider("seeded sfc32", seeded().withSeed(42).create());
+exerciseProvider("seeded sfc32", driven(42));
 exerciseProvider(
   "seeded mulberry32",
-  seeded().withSeed(42).withAlgorithm(mulberry32PseudoRandomAlgorithm).create(),
+  createRandomProvider()
+    .asDrivenBy((drive) => drive.withSeed(42).withAlgorithm(mulberry32PseudoRandomAlgorithm))
+    .create(),
 );
 
 step("seeded golden values", () => {
   // The same values as the unit tests: the packed build draws what the sources draw.
-  checkSame(draws(seeded().create()), [3, 3, 1, 5, 2], "default seed, d6");
+  checkSame(draws(driven(0)), [3, 3, 1, 5, 2], "default seed, d6");
 });
 
 step("seeded replays", () => {
   const run = () => {
-    const provider = seeded().withSeed("solidora").create();
+    const provider = driven("solidora");
     return [
       ...draws(provider),
       provider.pick({ from: ["a", "b", "c"] }),
@@ -37,13 +42,15 @@ step("seeded replays", () => {
 
 step("arranged, fixed roles", () => {
   const provider = createRandomProvider()
-    .asArranged()
-    .withFixedGeneratedValue(4)
-    .withFixedManyGeneratedValues([2, 5])
-    .withFixedPickedIndex(1)
-    .withFixedManyPickedIndexes([2, 0])
-    .withFixedHappensOutcome(true)
-    .withFixedShuffleOrder([2, 0, 1])
+    .asArranged((arrange) =>
+      arrange
+        .withFixedGeneratedValue(4)
+        .withFixedManyGeneratedValues([2, 5])
+        .withFixedPickedIndex(1)
+        .withFixedManyPickedIndexes([2, 0])
+        .withFixedHappensOutcome(true)
+        .withFixedShuffleOrder([2, 0, 1]),
+    )
     .create();
   checkSame([provider.generate(d6)], [4], "generate");
   checkSame(provider.generateMany({ ...d6, count: 2 }), [2, 5], "generateMany");
@@ -55,13 +62,13 @@ step("arranged, fixed roles", () => {
 
 step("arranged, sequenced roles", () => {
   const repeating = createRandomProvider()
-    .asArranged()
-    .withGeneratedValueSequence([1, 6], { whenExhausted: "repeatLast" })
+    .asArranged((arrange) =>
+      arrange.withGeneratedValueSequence([1, 6], { whenExhausted: "repeatLast" }),
+    )
     .create();
   checkSame(draws(repeating).slice(0, 3), [1, 6, 6], "values in order, then the last again");
   const cycling = createRandomProvider()
-    .asArranged()
-    .withGeneratedValueSequence([1, 6], { whenExhausted: "cycle" })
+    .asArranged((arrange) => arrange.withGeneratedValueSequence([1, 6], { whenExhausted: "cycle" }))
     .create();
   checkSame(draws(cycling).slice(0, 3), [1, 6, 1], "values in order, then from the first again");
 });

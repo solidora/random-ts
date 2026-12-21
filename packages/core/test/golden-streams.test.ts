@@ -48,9 +48,7 @@ describe("Shared golden streams", () => {
 
     test("the seeded provider draws the words", () => {
       const provider = createRandomProvider()
-        .asSeeded()
-        .withSeed(seed)
-        .withAlgorithm(algorithm)
+        .asDrivenBy((drive) => drive.withSeed(seed).withAlgorithm(algorithm))
         .create();
       expect(words.map(() => provider.generate(word))).toEqual(words);
     });
