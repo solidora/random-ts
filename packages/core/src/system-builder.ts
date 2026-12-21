@@ -27,23 +27,36 @@ export interface ICryptoRandomSource extends INativeRandomSource {
   readonly name: "crypto";
 }
 
-const source = (name: INativeRandomSource["name"]) =>
-  Object.freeze({ name }) as unknown as INativeRandomSource;
+/** `mathRandomSource`: never secure. */
+export interface IMathRandomSource extends INativeRandomSource {
+  /** The source's name, for logs and error messages. */
+  readonly name: "mathRandom";
+}
+
+/** `bestEffortRandomSource`: may fall back to `Math.random`, so never secure. */
+export interface IBestEffortRandomSource extends INativeRandomSource {
+  /** The source's name, for logs and error messages. */
+  readonly name: "bestEffort";
+}
+
+const source = <TSource extends INativeRandomSource>(name: TSource["name"]): TSource =>
+  Object.freeze({ name }) as unknown as TSource;
 
 /**
  * `crypto.getRandomValues` only, with no fallback: a provider throws when created where the
  * runtime lacks it. `asNative().conformTo("secure")` uses it too.
  */
-export const cryptoRandomSource: ICryptoRandomSource = source("crypto") as ICryptoRandomSource;
+export const cryptoRandomSource: ICryptoRandomSource = source<ICryptoRandomSource>("crypto");
 
 /** `Math.random` only: every runtime has it. Fast, but guessable. */
-export const mathRandomSource: INativeRandomSource = source("mathRandom");
+export const mathRandomSource: IMathRandomSource = source<IMathRandomSource>("mathRandom");
 
 /**
  * `crypto.getRandomValues` where the runtime has it, else `Math.random`. It may fall back, so it
  * is never typed as secure. The default of `asNative()`.
  */
-export const bestEffortRandomSource: INativeRandomSource = source("bestEffort");
+export const bestEffortRandomSource: IBestEffortRandomSource =
+  source<IBestEffortRandomSource>("bestEffort");
 
 /**
  * `crypto.getRandomValues` words.
@@ -65,26 +78,59 @@ function nativeWords(native: INativeRandomSource): () => number {
   return (native === bestEffortRandomSource && webCryptoUint32()) || mathRandomUint32;
 }
 
-declare const sourceSet: unique symbol;
+declare const nativeState: unique symbol;
 
-/** What `withSource()` set so far: nothing yet, `cryptoRandomSource`, or another source. */
-export type NativeSourceSet = "none" | "crypto" | "other";
-
-/** Configures `asNative()`. `TSourceSet` records which source `withSource()` set. */
-export interface INativeRandomOptions<TSourceSet extends NativeSourceSet = "none"> {
-  /** Type-only mark: never set at runtime. */
-  readonly [sourceSet]?: TSourceSet;
+/** The `withSource()` overloads every `asNative()` options state offers: the last call wins. */
+export interface INativeRandomSourceSetter {
   /**
    * Draws every value from `crypto.getRandomValues` only. The provider may still
    * `conformTo("secure")`.
    * @throws {TypeError} If `source` is not one of the native sources.
    */
-  withSource(source: ICryptoRandomSource): INativeRandomOptions<"crypto">;
+  withSource(source: ICryptoRandomSource): ICryptoSourcedNativeRandomOptions;
   /**
-   * Draws every value from this source only: `mathRandomSource` or `bestEffortRandomSource`.
+   * Draws every value from `Math.random` only.
    * @throws {TypeError} If `source` is not one of the native sources.
    */
-  withSource(source: INativeRandomSource): INativeRandomOptions<"other">;
+  withSource(source: IMathRandomSource): IMathRandomSourcedNativeRandomOptions;
+  /**
+   * Draws every value from `crypto.getRandomValues` where the runtime has it, else from
+   * `Math.random`.
+   * @throws {TypeError} If `source` is not one of the native sources.
+   */
+  withSource(source: IBestEffortRandomSource): IBestEffortSourcedNativeRandomOptions;
+  /**
+   * Draws every value from `source`, typed as any of the native sources: the provider can't
+   * `conformTo("secure")`, as `source` may not be `cryptoRandomSource`.
+   * @throws {TypeError} If `source` is not one of the native sources.
+   */
+  withSource(
+    source: INativeRandomSource,
+  ): IMathRandomSourcedNativeRandomOptions | IBestEffortSourcedNativeRandomOptions;
+}
+
+/** `asNative()`'s options, before `withSource()` is called. */
+export interface INativeRandomOptions extends INativeRandomSourceSetter {
+  /** Type-only mark: never set at runtime. */
+  readonly [nativeState]?: "none";
+}
+
+/** `asNative()` once `withSource(cryptoRandomSource)` was called: may `conformTo("secure")`. */
+export interface ICryptoSourcedNativeRandomOptions extends INativeRandomSourceSetter {
+  /** Type-only mark: never set at runtime. */
+  readonly [nativeState]?: "crypto";
+}
+
+/** `asNative()` once `withSource(mathRandomSource)` was called: never secure. */
+export interface IMathRandomSourcedNativeRandomOptions extends INativeRandomSourceSetter {
+  /** Type-only mark: never set at runtime. */
+  readonly [nativeState]?: "mathRandom";
+}
+
+/** `asNative()` once `withSource(bestEffortRandomSource)` was called: never secure. */
+export interface IBestEffortSourcedNativeRandomOptions extends INativeRandomSourceSetter {
+  /** Type-only mark: never set at runtime. */
+  readonly [nativeState]?: "bestEffort";
 }
 
 /** Starts building a native random provider: pick the mode first. */
@@ -101,7 +147,7 @@ export interface IRandomProviderBuilder {
    * other than the options it was given.
    */
   asNative(
-    configure: (native: INativeRandomOptions) => INativeRandomOptions<"crypto">,
+    configure: (native: INativeRandomOptions) => ICryptoSourcedNativeRandomOptions,
   ): INativeRandomProviderBuilder;
   /**
    * Draws every value from the source `configure` sets, and only from it, e.g.
@@ -110,7 +156,9 @@ export interface IRandomProviderBuilder {
    * other than the options it was given.
    */
   asNative(
-    configure: (native: INativeRandomOptions) => INativeRandomOptions<"other">,
+    configure: (
+      native: INativeRandomOptions,
+    ) => IMathRandomSourcedNativeRandomOptions | IBestEffortSourcedNativeRandomOptions,
   ): ISourcedRandomProviderBuilder;
 }
 

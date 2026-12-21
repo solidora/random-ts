@@ -1,7 +1,6 @@
-import { createSequenceReader, declareSequence, isSecureRandomSource } from "@solidora/core";
+import { createSequenceReader, declareSequence } from "@solidora/core";
 import type {
-  ISecureRandomByteGenerator,
-  ISecureRandomSource,
+  IRandomByteGenerator,
   ISequenceDeclaration,
   ISequenceOptions,
   ISequenceReader,
@@ -55,15 +54,12 @@ export interface IDrivenRandomOptions {
    */
   withAlgorithm(algorithm: IPseudoRandomAlgorithm): IAlgorithmDrivenRandomOptions;
   /**
-   * Derives every value from the bytes `source` returns, 4 bytes per 32-bit word, such as the
-   * `secureRandomness` of a deterministic `@solidora/cryptography` provider. A native secure
-   * source is refused: its values would not be deterministic.
-   * @throws {TypeError} If `source` can't draw bytes, is a native secure source, or a seed or
-   * algorithm was set.
+   * Derives every value from the bytes `source` returns, 4 bytes per 32-bit word. Give a
+   * deterministic source, such as the `secureRandomness` of a deterministic
+   * `@solidora/cryptography` provider: a native one makes the values non-deterministic.
+   * @throws {TypeError} If `source` can't draw bytes, or a seed or algorithm was set.
    */
-  withSource<TSource extends ISecureRandomByteGenerator>(
-    source: TSource & (TSource extends ISecureRandomSource ? never : unknown),
-  ): ISourceDrivenRandomOptions;
+  withSource(source: IRandomByteGenerator): ISourceDrivenRandomOptions;
 }
 
 /** `asDrivenBy()` once `withAlgorithm()` was called: it still needs `withSeed()`. */
@@ -91,9 +87,7 @@ export interface ISourceDrivenRandomOptions {
   /** Type-only mark: never set at runtime. */
   readonly [driveState]?: "source";
   /** {@inheritDoc IDrivenRandomOptions.withSource} */
-  withSource<TSource extends ISecureRandomByteGenerator>(
-    source: TSource & (TSource extends ISecureRandomSource ? never : unknown),
-  ): ISourceDrivenRandomOptions;
+  withSource(source: IRandomByteGenerator): ISourceDrivenRandomOptions;
 }
 
 /** Builds a random provider whose values derive from a seed or a byte source. */
@@ -408,7 +402,7 @@ const mixError = "asDrivenBy() takes a seed or a source, not both";
 class DrivenRandomOptions {
   seed: number | string | undefined;
   algorithm: IPseudoRandomAlgorithm | undefined;
-  source: ISecureRandomByteGenerator | undefined;
+  source: IRandomByteGenerator | undefined;
 
   withSeed(seed: number | string): this {
     if (this.source !== undefined) throw new TypeError(mixError);
@@ -424,23 +418,18 @@ class DrivenRandomOptions {
     return this;
   }
 
-  withSource(source: ISecureRandomByteGenerator): this {
+  withSource(source: IRandomByteGenerator): this {
     if (this.seed !== undefined || this.algorithm !== undefined) throw new TypeError(mixError);
-    assertDeterministicBytes(source);
+    assertByteSource(source);
     this.source = source;
     return this;
   }
 }
 
-/** @throws {TypeError} If `source` can't draw bytes, or is a native secure source. */
-function assertDeterministicBytes(source: unknown): asserts source is ISecureRandomByteGenerator {
-  if (typeof (source as Partial<ISecureRandomByteGenerator> | null)?.generateBytes !== "function") {
+/** @throws {TypeError} If `source` can't draw bytes. */
+function assertByteSource(source: unknown): asserts source is IRandomByteGenerator {
+  if (typeof (source as Partial<IRandomByteGenerator> | null)?.generateBytes !== "function") {
     throw new TypeError("withSource() takes a byte source: an object with generateBytes()");
-  }
-  if (isSecureRandomSource(source)) {
-    throw new TypeError(
-      "withSource() refuses a native secure source: its values would not be deterministic; use the secureRandomness of a deterministic @solidora/cryptography provider",
-    );
   }
 }
 

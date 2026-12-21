@@ -3,6 +3,7 @@ import {
   bestEffortRandomSource,
   createRandomProvider,
   cryptoRandomSource,
+  type IMathRandomSourcedNativeRandomOptions,
   type INativeRandomOptions,
   mathRandomSource,
 } from "../src/index.ts";
@@ -329,7 +330,7 @@ describe("Native options", () => {
   test("asNative refuses a function that sets no source", () => {
     expect(() =>
       createRandomProvider().asNative(
-        (native) => native as unknown as INativeRandomOptions<"other">,
+        (native) => native as unknown as IMathRandomSourcedNativeRandomOptions,
       ),
     ).toThrow(
       new TypeError(
@@ -342,7 +343,7 @@ describe("Native options", () => {
     expect(() =>
       createRandomProvider().asNative((native) => {
         native.withSource(mathRandomSource);
-        return {} as INativeRandomOptions<"other">;
+        return {} as IMathRandomSourcedNativeRandomOptions;
       }),
     ).toThrow(
       new TypeError(
@@ -353,7 +354,9 @@ describe("Native options", () => {
 
   test.each([[{}], [null], ["source"]])("asNative refuses %o for a function", (configure) => {
     expect(() =>
-      createRandomProvider().asNative(configure as unknown as () => INativeRandomOptions<"other">),
+      createRandomProvider().asNative(
+        configure as unknown as () => IMathRandomSourcedNativeRandomOptions,
+      ),
     ).toThrow(
       new TypeError(
         "asNative() takes nothing, or a function, e.g. (native) => native.withSource(mathRandomSource)",

@@ -9,13 +9,18 @@ export {
   mathRandomSource,
 } from "./system-builder.ts";
 export type {
+  IBestEffortRandomSource,
+  IBestEffortSourcedNativeRandomOptions,
   ICryptoRandomSource,
+  ICryptoSourcedNativeRandomOptions,
+  IMathRandomSource,
+  IMathRandomSourcedNativeRandomOptions,
   INativeRandomOptions,
   INativeRandomProviderBuilder,
   INativeRandomSource,
+  INativeRandomSourceSetter,
   IRandomProviderBuilder,
   ISourcedRandomProviderBuilder,
-  NativeSourceSet,
 } from "./system-builder.ts";
 export type {
   IRandomEventDecider,

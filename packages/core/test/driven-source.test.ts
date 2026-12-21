@@ -2,7 +2,7 @@ import { describe, expect, test, vi } from "vite-plus/test";
 import {
   createRandomProvider,
   type IDrivenRandomOptions,
-  type ISecureRandomByteGenerator,
+  type IRandomByteGenerator,
   type IPseudoRandomAlgorithm,
   type ISourceDrivenRandomOptions,
   mulberry32PseudoRandomAlgorithm,
@@ -19,7 +19,7 @@ const countingBytes = () => {
   };
 };
 
-const fromBytes = (source: ISecureRandomByteGenerator = countingBytes()) =>
+const fromBytes = (source: IRandomByteGenerator = countingBytes()) =>
   createRandomProvider()
     .asDrivenBy((drive) => drive.withSource(source))
     .create();
@@ -116,14 +116,13 @@ describe("Driven options", () => {
     ).toThrow(new TypeError("withSource() takes a byte source: an object with generateBytes()"));
   });
 
-  test("withSource refuses a native secure source", () => {
-    const native = { ...bytes, "solidora.secureSource": true } as const;
-    expect(() =>
-      createRandomProvider().asDrivenBy((drive) => drive.withSource(native as never)),
-    ).toThrow(
-      new TypeError(
-        "withSource() refuses a native secure source: its values would not be deterministic; use the secureRandomness of a deterministic @solidora/cryptography provider",
-      ),
+  test("withSource takes any byte source, marked or not", () => {
+    const marked = { ...countingBytes(), "solidora.secureSource": true } as const;
+    const random = createRandomProvider()
+      .asDrivenBy((drive) => drive.withSource(marked))
+      .create();
+    expect(random.generate({ atLeast: 0, below: 2 ** 32, as: "whole" })).toBe(
+      fromBytes().generate({ atLeast: 0, below: 2 ** 32, as: "whole" }),
     );
   });
 
