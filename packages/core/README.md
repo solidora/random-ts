@@ -195,25 +195,41 @@ const board = new Board(
 expect(board.move(10)).toBe(14);
 ```
 
-## Secure randomness
+## Native sources
 
-`createRandomProvider().asNative().create()` draws from `Math.random`: fast and fine for games, jitter or sampling, but guessable. Where values must not be guessed, such as tokens, identifiers or keys, have `asNative()` draw only from a native secure source. The `secureRandomness` of a native [`@solidora/cryptography`](https://jsr.io/@solidora/cryptography) provider is one:
+`asNative()` draws from one source, and only that one:
+
+| Builder                                                     | Draws from                                                           | Builds                  |
+| ----------------------------------------------------------- | -------------------------------------------------------------------- | ----------------------- |
+| `asNative()`, or `withSource(bestEffortRandomSource)`       | `crypto.getRandomValues` when the runtime has it, else `Math.random` | `IRandomProvider`       |
+| `asNative((native) => native.withSource(mathRandomSource))` | `Math.random` only                                                   | `IRandomProvider`       |
+| `asNative().conformTo("secure")`                            | `crypto.getRandomValues` only                                        | `ISecureRandomProvider` |
 
 ```ts
-import { createCryptographyProvider } from "@solidora/cryptography";
+import { createRandomProvider, mathRandomSource } from "@solidora/random";
+
+const random = createRandomProvider()
+  .asNative((native) => native.withSource(mathRandomSource))
+  .create();
+```
+
+The best effort source picks when `create()` runs, and reads 1024 bytes at a time from `crypto.getRandomValues`. It is fast and fine for games, jitter or sampling, but it promises nothing: it may fall back to `Math.random`, which is guessable.
+
+### Secure randomness
+
+Where values must not be guessed, such as tokens, identifiers or keys, conform the provider to `"secure"`:
+
+```ts
 import { createRandomProvider, type ISecureRandomProvider } from "@solidora/random";
 
-const cryptography = createCryptographyProvider().asNative().create();
-const random = createRandomProvider()
-  .asNative((native) => native.withSecureSource(cryptography.secureRandomness))
-  .create();
+const random = createRandomProvider().asNative().conformTo("secure").create();
 
 class InviteCodes {
   constructor(private readonly random: ISecureRandomProvider) {}
 }
 ```
 
-Every value then comes from that source, never from `Math.random`. A deterministic cryptography provider's `secureRandomness` returns declared bytes, so `withSecureSource()` refuses it: it fails to compile, and throws a `TypeError` at runtime. The provider reads 1024 bytes at a time. It has every method of `IRandomProvider`, and only `withSecureSource()` builds an `ISecureRandomProvider`: code that asks for one rejects a `Math.random` or seeded provider at compile time.
+Every value then comes from `crypto.getRandomValues`, 1024 bytes at a time, with no fallback: `create()` throws a `TypeError` where the runtime lacks it. `conformTo("secure")` picks its own source, so it can't follow `withSource()`. Only `conformTo("secure")` builds an `ISecureRandomProvider`: code that asks for one rejects a best effort, `Math.random` or seeded provider at compile time. A service that needs only some roles can ask for them with the mark, such as `IRandomPicker & ISecureRandom`.
 
 ## Deterministic providers
 
@@ -289,9 +305,30 @@ random.algorithm.name; // "sfc32"
 - Each value produced uses the generator once or more, even when the result is forced (a range of one value, a single item, a certain event). So adding or removing a call shifts the values after it, whatever that call returns.
 - `withAlgorithm()` is optional: `sfc32` by default, and that default will not change. `mulberry32` is smaller and faster, with a shorter period. Algorithms are passed as values, so a bundle only holds the ones it imports.
 
+### Driven by bytes
+
+`asDrivenBy((drive) => drive.withSource(source))` derives every value from a deterministic byte source instead of a seed, 4 bytes per 32-bit word, little-endian, read only when a value is asked for. The `secureRandomness` of a deterministic [`@solidora/cryptography`](https://jsr.io/@solidora/cryptography) provider is one, so one bytes double can drive both packages in a test. A native secure source is refused: its values would not be deterministic. A seed and a source don't mix, and `withAlgorithm()` goes with a seed only: both fail to compile, and throw a `TypeError` at runtime.
+
+### Test doubles for secure code
+
+Nothing deterministic fits an `ISecureRandomProvider` by accident. To test code that asks for one, conform an arranged or driven provider to `"secure"`: its values stay the declared or derived ones, only its type changes.
+
+```ts
+import { createRandomProvider } from "@solidora/random/deterministic";
+
+const codes = new InviteCodes(
+  createRandomProvider()
+    .asDrivenBy((drive) => drive.withSeed(42))
+    .conformTo("secure")
+    .create(),
+);
+```
+
+An arranged provider keeps exactly its declared roles: `asArranged((arrange) => arrange.withFixedPickedIndex(0)).conformTo("secure")` builds an `IRandomPicker & ISecureRandom`.
+
 ### Call order
 
-Every builder starts with its mode, then `create()`. A mode that needs configuring takes a function, and the `with…()` calls inside it configure that mode only, in any order: `asNative((native) => native.withSecureSource(source))`, `asArranged((arrange) => arrange.withFixed…(…).with…Sequence(…))`, `asDrivenBy((drive) => drive.withSeed(seed))`. It must set what the mode needs (a secure source, a role, a seed), or it fails to compile. The function runs once, when the mode is chosen.
+Every builder starts with its mode, then `create()`. A mode that needs configuring takes a function, and the `with…()` calls inside it configure that mode only, in any order: `asNative((native) => native.withSource(source))`, `asArranged((arrange) => arrange.withFixed…(…).with…Sequence(…))`, `asDrivenBy((drive) => drive.withSeed(seed))`. It must set what the mode needs (a source, a role, a seed), and return what it was given, or it fails to compile. The function runs once, when the mode is chosen. `conformTo(contract)` may come once between the mode and `create()`: it sets the contract the provider is typed with.
 
 ## Example: retry with exponential backoff and jitter
 

@@ -21,6 +21,23 @@ exerciseProvider(
     .create(),
 );
 
+let state = 1;
+exerciseProvider(
+  "byte-driven, typed as secure",
+  createRandomProvider()
+    .asDrivenBy((drive) =>
+      drive.withSource({
+        generateBytes: ({ length }) =>
+          Uint8Array.from({ length }, () => {
+            state = (Math.imul(state, 1_103_515_245) + 12_345) >>> 0;
+            return state >>> 24;
+          }),
+      }),
+    )
+    .conformTo("secure")
+    .create(),
+);
+
 step("seeded golden values", () => {
   // The same values as the unit tests: the packed build draws what the sources draw.
   checkSame(draws(driven(0)), [3, 3, 1, 5, 2], "default seed, d6");
