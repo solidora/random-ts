@@ -29,7 +29,16 @@ vp install
 | `vp run verify-packages` | Pack every publishable package and check the tarball (needs a build first)        |
 | `vp run fetch-specs`     | Fetch the cross-language golden values the tests compare against                  |
 | `vp run fallow`          | Analyze code quality from the coverage report                                     |
+| `vp run bench`           | Build, then run the benchmarks in `packages/core/bench`                           |
 | `vp run ready`           | The full local gate: build, check, verify, e2e, TypeScript floor, tests, mutation |
+
+## Benchmarks
+
+The benchmarks in `packages/core/bench` import the built package, so `vp run bench` builds first.
+[CodSpeed](https://app.codspeed.io/solidora/random-ts) runs them on every pull request and on
+`main` (`.github/workflows/codspeed.yml`) and reports performance changes on the pull request.
+The `overrides` in `package.json` pin `vite` and `vitest` to the copies bundled with `vite-plus`,
+so the CodSpeed plugin and `vp test` share one Vitest: bump them together with `vite-plus`.
 
 ## Local gate
 

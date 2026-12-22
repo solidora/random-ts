@@ -10,11 +10,11 @@ import {
 // engine cannot drop the calls as dead code.
 const DRAWS = 1_000;
 
-const sfc32 = createRandomProvider().asSeeded().withSeed(42).create();
+const sfc32 = createRandomProvider()
+  .asDrivenBy((drive) => drive.withSeed(42))
+  .create();
 const mulberry32 = createRandomProvider()
-  .asSeeded()
-  .withSeed(42)
-  .withAlgorithm(mulberry32PseudoRandomAlgorithm)
+  .asDrivenBy((drive) => drive.withSeed(42).withAlgorithm(mulberry32PseudoRandomAlgorithm))
   .create();
 
 const deck = Array.from({ length: 1_000 }, (_, index) => index);
@@ -48,10 +48,14 @@ describe("create", () => {
     // A local reference skips the getter that Vitest's module runner puts on every import.
     const create = createRandomProvider;
     await bench("number seed", () => {
-      return create().asSeeded().withSeed(42).create();
+      return create()
+        .asDrivenBy((drive) => drive.withSeed(42))
+        .create();
     }).run();
     await bench("string seed", () => {
-      return create().asSeeded().withSeed("procedural-level-1").create();
+      return create()
+        .asDrivenBy((drive) => drive.withSeed("procedural-level-1"))
+        .create();
     }).run();
   });
 });
