@@ -233,6 +233,7 @@ describe("Seeded provider", () => {
     const configured = driven({ seed: "level-1", algorithm: mulberry32PseudoRandomAlgorithm });
     expect(configured.seed).toBe("level-1");
     expect(configured.algorithm.name).toBe("mulberry32");
+    expect(Object.keys(configured)).toEqual(["seed", "algorithm"]);
   });
 
   test.each([

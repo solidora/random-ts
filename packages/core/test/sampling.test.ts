@@ -1,5 +1,9 @@
 import { describe, expect, test } from "vite-plus/test";
-import { drawDistinctWeightedPositions, positionDrawer } from "../src/sampling.ts";
+import {
+  drawDistinctNumbers,
+  drawDistinctWeightedPositions,
+  positionDrawer,
+} from "../src/sampling.ts";
 import type { IRandomSource } from "../src/sources.ts";
 
 /** A source whose whole draws return `tickets` in order. */
@@ -18,6 +22,12 @@ describe("positionDrawer", () => {
     const draw = positionDrawer(chances.length, chances);
     const source = tickets(expected.map((_, ticket) => ticket));
     expect(expected.map(() => draw(source))).toEqual(expected);
+  });
+
+  test("gives every ticket to a single position", () => {
+    const draw = positionDrawer(1, [2]);
+    const source = tickets([0, 1]);
+    expect([draw(source), draw(source)]).toEqual([0, 0]);
   });
 
   test("draws among all the tickets", () => {
@@ -45,5 +55,21 @@ describe("drawDistinctWeightedPositions", () => {
     };
     expect(drawDistinctWeightedPositions(source, [1, 0, 2, 3], 3)).toEqual([0, 2, 3]);
     expect(totals).toEqual([6, 5, 3]);
+  });
+});
+
+describe("drawDistinctNumbers", () => {
+  const fractional = (size: number) => ({
+    as: "fractional" as const,
+    size,
+    at: () => 0.25,
+    sample: () => 0.75,
+    admits: () => true,
+  });
+
+  test("draws positions up to 2^16 floats, and numbers past them", () => {
+    // The seeded values depend on this limit: moving it would change what a seed draws.
+    expect(drawDistinctNumbers(tickets([0]), fractional(2 ** 16), 1)).toEqual([0.25]);
+    expect(drawDistinctNumbers(tickets([0]), fractional(2 ** 16 + 1), 1)).toEqual([0.75]);
   });
 });

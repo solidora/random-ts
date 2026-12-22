@@ -19,6 +19,11 @@ describeRandomProviderContract("Native provider, Math.random source", () =>
     .create(),
 );
 
+test("the native sources have a name", () => {
+  const sources = [cryptoRandomSource, mathRandomSource, bestEffortRandomSource];
+  expect(sources.map(({ name }) => name)).toEqual(["crypto", "mathRandom", "bestEffort"]);
+});
+
 describe("System provider", () => {
   afterEach(() => {
     vi.unstubAllGlobals();
