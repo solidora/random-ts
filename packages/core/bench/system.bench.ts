@@ -6,7 +6,7 @@ import { createRandomProvider } from "../dist/index.mjs";
 // engine cannot drop the calls as dead code.
 const DRAWS = 1_000;
 
-const random = createRandomProvider().create();
+const random = createRandomProvider().asNative().create();
 const deck = Array.from({ length: 1_000 }, (_, index) => index);
 const lootTable = [
   { value: "common", chances: 70 },

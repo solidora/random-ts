@@ -12,9 +12,11 @@
     "clean": "rimraf -g node_modules packages/**/dist/** packages/**/node_modules/** coverage/* reports/mutation",
     "test": "vp test",
     "fallow": "fallow --coverage coverage/coverage-final.json",
-    "fetch-specs": "node scripts/fetch-specs.ts"
+    "fetch-specs": "node scripts/fetch-specs.ts",
+    "bench": "vp run build && vp test bench"
   },
   "devDependencies": {
+    "@codspeed/vitest-plugin": "^6.1.1",
     "@types/node": "26.6.12",
     "@vitest/coverage-v8": "5.1.2",
     "fallow": "^3.53.0",
@@ -22,6 +24,10 @@
     "typescript": "^7.0.2",
     "vite-plus": "catalog:",
     "vitest": "catalog:"
+  },
+  "overrides": {
+    "vite": "npm:@voidzero-dev/vite-plus-core@8.4.4000",
+    "vitest": "5.1.2"
   },
   "engines": {
     "node": ">=26.13.1"
