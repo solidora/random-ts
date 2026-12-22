@@ -17,6 +17,12 @@ describe("uit32Source", () => {
     expect(source.generateWhole(3)).toBe((2 ** 32 - 2) % 3);
   });
 
+  test("rejects every word past the last multiple of count, not only the first one", () => {
+    // 2^32 % 7 === 4: the last four words are rejected.
+    const source = uint32Source(words([2 ** 32 - 1, 2 ** 32 - 4, 5]));
+    expect(source.generateWhole(7)).toBe(5);
+  });
+
   test("keeps the low bits of one word for powers of two up to 2^32, never rejecting", () => {
     const source = uint32Source(words([2 ** 32 - 1, 2 ** 32 - 1, 2 ** 32 - 1, 0xdeadbeef]));
     expect(source.generateWhole(1)).toBe(0);
