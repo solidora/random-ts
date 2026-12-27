@@ -32,7 +32,7 @@ Your code says what it needs ("a whole number from 1 to 6") instead of how to co
 - **Explicit ranges**: `atLeast`, `above`, `atMost` and `below` say which bounds are included.
 - **Unbiased draws**: whole numbers have no modulo bias, and every shuffle order is equally likely.
 - **Weighted picks**: give items relative `chances`.
-- **Secure randomness**: ask for an `ISecureRandomProvider`, and TypeScript rejects any provider that isn't one.
+- **Guaranteed secure randomness**: the secure mode builds an `ISecureRandomProvider` that draws only from the runtime's native cryptography. There is no fallback: it throws where `crypto.getRandomValues()` is missing, and TypeScript rejects a provider that isn't secure in its place.
 - **Reproducible seeds**: the same seed gives the same values on every runtime.
 - **Checked test values**: a declared value that the native provider could never return throws.
 - **Narrow interfaces**: code can ask for only what it uses, such as `IRandomPicker`.
@@ -122,7 +122,7 @@ it("rolls until it gets a 6", () => {
 | Mode               | Behavior                                              | Typical use                                      | Note                                       |
 | ------------------ | ----------------------------------------------------- | ------------------------------------------------ | ------------------------------------------ |
 | Native             | `crypto.getRandomValues`, or `Math.random` without it | Production                                       | May be guessable, see secure               |
-| Native, secure     | `crypto.getRandomValues` only                         | Tokens, invite codes                             | Throws where the runtime lacks it          |
+| Native, secure     | `crypto.getRandomValues` only, guaranteed             | Tokens, invite codes                             | Throws where the runtime lacks it          |
 | Arranged, fixed    | Always the value you declared                         | Tests of a single outcome                        |                                            |
 | Arranged, sequence | Returns the values you declared, in order             | Tests of several draws                           | Throws once every value was returned       |
 | Driven by a seed   | Pseudo-random values, the same for the same seed      | Games, simulations, tests over many values       | Guessable: never for secrets               |
