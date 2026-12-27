@@ -26,6 +26,6 @@ jobs:
     with:
       # Seeded providers are pure computation: CPU simulation measures them without noise.
       simulation: vp run --no-cache bench packages/core/bench/seeded.bench.ts
-      # The system provider spends most of its time in system calls (crypto.getRandomValues), which
+      # The native provider spends most of its time in system calls (crypto.getRandomValues), which
       # simulation leaves out, so it is measured in real time on a dedicated CodSpeed machine.
-      walltime: vp run --no-cache bench packages/core/bench/system.bench.ts
+      walltime: vp run --no-cache bench packages/core/bench/native.bench.ts

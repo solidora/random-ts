@@ -14,7 +14,7 @@ import type {
 } from "./types.ts";
 import { assertArray, readChoices, readLikelihood, readMany } from "./validation.ts";
 
-// Each declared value must be one the system provider could return for the same call:
+// Each declared value must be one the native provider could return for the same call:
 // anything else throws, so a test never passes on a value production cannot produce.
 
 /** @throws {RangeError} If `list` does not hold `count` values, or repeats one while `distinct`. */

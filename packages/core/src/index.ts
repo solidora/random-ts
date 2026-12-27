@@ -7,7 +7,7 @@ export {
   createRandomProvider,
   cryptoRandomSource,
   mathRandomSource,
-} from "./system-builder.ts";
+} from "./native-builder.ts";
 export type {
   IBestEffortRandomSource,
   IBestEffortSourcedNativeRandomOptions,
@@ -21,7 +21,7 @@ export type {
   INativeRandomSourceSetter,
   IRandomProviderBuilder,
   ISourcedRandomProviderBuilder,
-} from "./system-builder.ts";
+} from "./native-builder.ts";
 export type {
   IRandomEventDecider,
   IRandomManyNumberGenerator,
