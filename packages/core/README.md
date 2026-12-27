@@ -16,7 +16,7 @@
 Random or secure in production, fully deterministic in tests.  
 ESM and CommonJS, for Node, browsers, Deno and Bun.
 
-**`@solidora/random` is still in a PRE-MAJOR version and subject to BREAKING CHANGES; use it with caution!**
+**`@solidora/random` is still in a PRE-MAJOR version and subject to BREAKING CHANGES!**
 
 ## Philosophy
 
