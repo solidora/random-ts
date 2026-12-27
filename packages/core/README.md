@@ -32,7 +32,7 @@ Your code says what it needs ("a whole number from 1 to 6") instead of how to co
 - **Explicit ranges**: `atLeast`, `above`, `atMost` and `below` say which bounds are included.
 - **Unbiased draws**: whole numbers have no modulo bias, and every shuffle order is equally likely.
 - **Weighted picks**: give items relative `chances`.
-- **Guaranteed secure randomness**: the secure mode builds an `ISecureRandomProvider` that draws only from the runtime's native cryptography. There is no fallback: it throws where `crypto.getRandomValues()` is missing, and TypeScript rejects a provider that isn't secure in its place.
+- **Guaranteed secure randomness**: the secure mode builds an `ISecureRandomProvider` that draws only from the runtime's native cryptography.
 - **Reproducible seeds**: the same seed gives the same values on every runtime.
 - **Checked test values**: a declared value that the native provider could never return throws.
 - **Narrow interfaces**: code can ask for only what it uses, such as `IRandomPicker`.
