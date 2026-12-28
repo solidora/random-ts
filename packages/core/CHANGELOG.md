@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.1](https://github.com/solidora/random-ts/compare/random-v0.3.0...random-v0.3.1) (2026-12-28)
+
+
+### Bug Fixes
+
+* **playground:** link the playground from the published README ([#73](https://github.com/solidora/random-ts/issues/73)) ([1a97fa5](https://github.com/solidora/random-ts/commit/1a97fa5d2310b59b0c635a2cce6b7b7018646390)), refs [#72](https://github.com/solidora/random-ts/issues/72)
+
 ## [0.3.0](https://github.com/solidora/random-ts/compare/random-v0.2.0...random-v0.3.0) (2026-12-21)
 
 

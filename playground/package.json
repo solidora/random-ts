@@ -8,6 +8,6 @@
     "deterministic": "node deterministic.ts"
   },
   "dependencies": {
-    "@solidora/random": "0.3.0"
+    "@solidora/random": "0.3.1"
   }
 }
