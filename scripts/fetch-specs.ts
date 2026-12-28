@@ -1,24 +1,22 @@
 #!/usr/bin/env node
-// Downloads the golden values from solidora/_shared-spec for local test runs.
-// CI gets them from the `random/export` action instead. Both use the commit
-// pinned in .github/workflows/push.yml, so there is a single version to bump.
+// Downloads the random golden values from solidora/_shared-spec, for local runs and CI.
+// Bump SHARED_SPEC to take a new version: it is the only place the version is pinned.
 //
 // Run it from the repository root: vp run fetch-specs
 
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
 
-const workflow = readFileSync(".github/workflows/push.yml", "utf8");
-const sha = /solidora\/_shared-spec\/random\/export@([0-9a-f]{40})\b/.exec(workflow)?.[1];
-if (sha === undefined) {
-  throw new Error("No solidora/_shared-spec/random/export@<sha> step in push.yml");
-}
+/** solidora/_shared-spec commit holding the golden values these tests expect. */
+const SHARED_SPEC = "d372a86a5b6e4dc9154b9f921d46cabad1d8d4c3";
 
 const target = "packages/core/test/spec";
 mkdirSync(target, { recursive: true });
 for (const file of ["streams.json"]) {
-  const url = `https://raw.githubusercontent.com/solidora/_shared-spec/${sha}/random/${file}`;
+  const url = `https://raw.githubusercontent.com/solidora/_shared-spec/${SHARED_SPEC}/random/${file}`;
   const response = await fetch(url);
   if (!response.ok) throw new Error(`${url}: HTTP ${response.status}`);
   writeFileSync(`${target}/${file}`, await response.text());
 }
-console.log(`Fetched the random golden values at solidora/_shared-spec@${sha.slice(0, 7)}.`);
+console.log(
+  `Fetched the random golden values at solidora/_shared-spec@${SHARED_SPEC.slice(0, 7)}.`,
+);

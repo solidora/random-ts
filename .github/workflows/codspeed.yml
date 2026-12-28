@@ -8,10 +8,6 @@ on:
   # Lets CodSpeed measure past commits, and asks it for a machine again after the credit ran out.
   workflow_dispatch:
 
-concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
-
 permissions:
   contents: read
 
