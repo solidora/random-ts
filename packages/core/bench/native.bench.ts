@@ -14,7 +14,7 @@ const lootTable = [
   { value: "epic", chances: 5 },
 ];
 
-describe("system provider", () => {
+describe("native provider", () => {
   test("generate", async ({ bench }) => {
     await bench("whole d6", () => {
       let total = 0;

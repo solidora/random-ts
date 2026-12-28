@@ -110,7 +110,7 @@ export interface IDrivenRandomProviderBuilder<TProvider extends IRandomProvider>
  * `withFixed<Role>()` method returns its value on every call. A `with<Role>Sequence()` method
  * returns its values in order, then throws a `RangeError` unless `whenExhausted` says to `"cycle"` or
  * `"repeatLast"`. Fixed and sequenced roles mix freely, and the last call for a role wins.
- * Each call checks its value against its arguments, and throws a `RangeError` if the system
+ * Each call checks its value against its arguments, and throws a `RangeError` if the native
  * provider could not return it.
  */
 export interface IArrangedRandomOptions<TRoles = unknown> {

@@ -1,7 +1,7 @@
 import { expect, expectTypeOf, test } from "vite-plus/test";
 import {
   bestEffortRandomSource,
-  createRandomProvider as createSystem,
+  createRandomProvider as createNative,
   cryptoRandomSource,
   type IBestEffortRandomSource,
   type IMathRandomSource,
@@ -29,7 +29,7 @@ import {
 
 // These tests run in the type checker (`vp check`): each @ts-expect-error must stay an error.
 test("generate needs exactly one lower bound, one upper bound and `as`", () => {
-  const provider = createSystem().asNative().create();
+  const provider = createNative().asNative().create();
   provider.generate({ atLeast: 1, atMost: 6, as: "whole" });
   provider.generate({ above: 0, below: 1, as: "fractional" });
   // @ts-expect-error `as` is required
@@ -41,13 +41,13 @@ test("generate needs exactly one lower bound, one upper bound and `as`", () => {
 });
 
 test("pick returns the value type, weighted or not", () => {
-  const provider = createSystem().asNative().create();
+  const provider = createNative().asNative().create();
   expectTypeOf(provider.pick({ from: ["a", "b"] })).toEqualTypeOf<string>();
   expectTypeOf(provider.pick({ from: [{ value: 1, chances: 2 }] })).toEqualTypeOf<number>();
 });
 
 test("shuffle cannot reorder a readonly array, toShuffled can copy it", () => {
-  const provider = createSystem().asNative().create();
+  const provider = createNative().asNative().create();
   const readonlyItems: readonly number[] = [1, 2];
   expectTypeOf(provider.toShuffled({ from: readonlyItems })).toEqualTypeOf<number[]>();
   expectTypeOf(provider.shuffle({ from: [1, 2] })).toEqualTypeOf<void>();
@@ -56,7 +56,7 @@ test("shuffle cannot reorder a readonly array, toShuffled can copy it", () => {
 });
 
 test("generateMany and pickMany return arrays of the value type", () => {
-  const provider = createSystem().asNative().create();
+  const provider = createNative().asNative().create();
   expectTypeOf(
     provider.generateMany({ count: 2, atLeast: 1, atMost: 6, as: "whole", distinct: true }),
   ).toEqualTypeOf<number[]>();
@@ -71,13 +71,13 @@ test("generateMany and pickMany return arrays of the value type", () => {
 });
 
 test("happens takes chances and outOf, or probability, not both", () => {
-  const provider = createSystem().asNative().create();
+  const provider = createNative().asNative().create();
   // @ts-expect-error both forms
   expect(() => provider.happens({ chances: 1, outOf: 2, probability: 0.5 }));
 });
 
 test("builders return the provider type their configuration calls for", () => {
-  expectTypeOf(createSystem().asNative().create()).toEqualTypeOf<IRandomProvider>();
+  expectTypeOf(createNative().asNative().create()).toEqualTypeOf<IRandomProvider>();
   const seeded = createRandomProvider().asDrivenBy((drive) => drive.withSeed(1));
   expectTypeOf(seeded.create()).toEqualTypeOf<ISeededRandomProvider>();
   const both = createRandomProvider().asDrivenBy((drive) =>
@@ -94,7 +94,7 @@ test("builders return the provider type their configuration calls for", () => {
   // @ts-expect-error the seed and algorithm belong inside asDrivenBy
   expect(() => seeded.withSeed);
   // @ts-expect-error there is no range on builders
-  expect(() => createSystem().withRange);
+  expect(() => createNative().withRange);
 });
 
 test("arranged providers have exactly the declared roles", () => {
@@ -154,13 +154,13 @@ test("arranged providers have exactly the declared roles", () => {
 });
 
 test('only conformTo("secure") builds a provider typed as secure', () => {
-  const secure = createSystem().asNative().conformTo("secure").create();
+  const secure = createNative().asNative().conformTo("secure").create();
   expectTypeOf(secure).toEqualTypeOf<ISecureRandomProvider>();
-  expectTypeOf(createSystem().asNative().create()).toEqualTypeOf<IRandomProvider>();
-  const mathRandom = createSystem()
+  expectTypeOf(createNative().asNative().create()).toEqualTypeOf<IRandomProvider>();
+  const mathRandom = createNative()
     .asNative((native) => native.withSource(mathRandomSource))
     .create();
-  const bestEffort = createSystem()
+  const bestEffort = createNative()
     .asNative((native) => native.withSource(bestEffortRandomSource))
     .create();
   expectTypeOf(mathRandom).toEqualTypeOf<IRandomProvider>();
@@ -168,7 +168,7 @@ test('only conformTo("secure") builds a provider typed as secure', () => {
   const needsSecure = (random: ISecureRandomProvider): ISecureRandomProvider => random;
   expect(needsSecure(secure)).toBe(secure);
   // @ts-expect-error the best effort default may fall back to Math.random: not secure
-  expect(() => needsSecure(createSystem().asNative().create()));
+  expect(() => needsSecure(createNative().asNative().create()));
   // @ts-expect-error the Math.random source is not secure
   expect(() => needsSecure(mathRandom));
   // @ts-expect-error the best effort source is not secure
@@ -180,24 +180,24 @@ test('only conformTo("secure") builds a provider typed as secure', () => {
   expect(() => needsSecure(seeded));
   const noSource = (native: INativeRandomOptions) => native;
   // @ts-expect-error a function must set a source
-  expect(() => createSystem().asNative(noSource));
-  const sourced = createSystem().asNative((native) => native.withSource(mathRandomSource));
+  expect(() => createNative().asNative(noSource));
+  const sourced = createNative().asNative((native) => native.withSource(mathRandomSource));
   // @ts-expect-error conformTo("secure") draws from cryptoRandomSource only
   expect(() => sourced.conformTo("secure"));
-  const bestEffortSourced = createSystem().asNative((native) =>
+  const bestEffortSourced = createNative().asNative((native) =>
     native.withSource(bestEffortRandomSource),
   );
   // @ts-expect-error the best effort source may fall back: it can't conform to secure
   expect(() => bestEffortSourced.conformTo("secure"));
-  const crypto = createSystem().asNative((native) => native.withSource(cryptoRandomSource));
+  const crypto = createNative().asNative((native) => native.withSource(cryptoRandomSource));
   expectTypeOf(crypto.create()).toEqualTypeOf<IRandomProvider>();
   expectTypeOf(crypto.conformTo("secure").create()).toEqualTypeOf<ISecureRandomProvider>();
   // @ts-expect-error withSource(cryptoRandomSource) alone is not typed as secure
   expect(() => needsSecure(crypto.create()));
   // @ts-expect-error "secure" is the only contract
-  expect(() => createSystem().asNative().conformTo("fast"));
+  expect(() => createNative().asNative().conformTo("fast"));
   // @ts-expect-error conformTo comes once
-  expect(() => createSystem().asNative().conformTo("secure").conformTo("secure"));
+  expect(() => createNative().asNative().conformTo("secure").conformTo("secure"));
 });
 
 test("withSource takes the native sources only", () => {
@@ -205,25 +205,25 @@ test("withSource takes the native sources only", () => {
   const configure = (native: INativeRandomOptions) =>
     // @ts-expect-error a byte source is not a native source
     native.withSource(bytes);
-  expect(() => createSystem().asNative(configure)).toThrow(TypeError);
+  expect(() => createNative().asNative(configure)).toThrow(TypeError);
   const lookAlike = (native: INativeRandomOptions) =>
     // @ts-expect-error a look-alike lacks the native source mark
     native.withSource({ name: "mathRandom" });
-  expect(() => createSystem().asNative(lookAlike)).toThrow(TypeError);
+  expect(() => createNative().asNative(lookAlike)).toThrow(TypeError);
 });
 
 test("the last withSource() call sets the native state", () => {
-  const mathLast = createSystem().asNative((native) =>
+  const mathLast = createNative().asNative((native) =>
     native.withSource(cryptoRandomSource).withSource(mathRandomSource),
   );
   // @ts-expect-error mathRandomSource was set last: it can't conform to secure
   expect(() => mathLast.conformTo("secure"));
-  const cryptoLast = createSystem().asNative((native) =>
+  const cryptoLast = createNative().asNative((native) =>
     native.withSource(bestEffortRandomSource).withSource(cryptoRandomSource),
   );
   expectTypeOf(cryptoLast.conformTo("secure").create()).toEqualTypeOf<ISecureRandomProvider>();
   const anySource: INativeRandomSource = cryptoRandomSource;
-  const widened = createSystem().asNative((native) => native.withSource(anySource));
+  const widened = createNative().asNative((native) => native.withSource(anySource));
   // @ts-expect-error a source typed as any native source may not be cryptoRandomSource
   expect(() => widened.conformTo("secure"));
   expectTypeOf(mathRandomSource).toEqualTypeOf<IMathRandomSource>();
@@ -277,5 +277,5 @@ test("asDrivenBy takes a seed or a source, never both", () => {
 
 test("the native builder needs a mode before create()", () => {
   // @ts-expect-error pick asNative() first
-  expect(() => createSystem().create());
+  expect(() => createNative().create());
 });

@@ -24,7 +24,7 @@ test("the native sources have a name", () => {
   expect(sources.map(({ name }) => name)).toEqual(["crypto", "mathRandom", "bestEffort"]);
 });
 
-describe("System provider", () => {
+describe("Native provider", () => {
   afterEach(() => {
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
