@@ -15,12 +15,6 @@ const lootTable = [
 ];
 
 describe("native provider", () => {
-  test("create", async ({ bench }) => {
-    // A local reference skips the getter that Vitest's module runner puts on every import.
-    const create = createRandomProvider;
-    await bench("create a provider", () => create().asNative().create()).run();
-  });
-
   test("generate", async ({ bench }) => {
     await bench("whole d6", () => {
       let total = 0;
