@@ -41,6 +41,7 @@ export function uint32Source(next: () => number): IRandomSource {
 /** How many words the secure source fetches per `generateBytes` call. */
 const SECURE_POOL_WORDS = 256;
 const SECURE_POOL_BYTES = SECURE_POOL_WORDS * 4;
+const EMPTY_POOL = new Uint32Array(0);
 
 /** 32-bit word from `Math.random`. */
 export function mathRandomUint32(): number {
@@ -53,8 +54,9 @@ export function mathRandomUint32(): number {
  * @throws {TypeError} If `generateBytes` returns anything other than the 1024 bytes asked for.
  */
 function secureUint32(bytes: ISecureRandomByteGenerator): () => number {
-  const pool = new Uint32Array(SECURE_POOL_WORDS);
-  const poolBytes = new Uint8Array(pool.buffer);
+  // Allocated by the first draw: a buffer this large can take longer to reserve than the rest of
+  // the provider takes to create.
+  let pool = EMPTY_POOL;
   let next = SECURE_POOL_WORDS;
   return () => {
     if (next === SECURE_POOL_WORDS) {
@@ -64,7 +66,8 @@ function secureUint32(bytes: ISecureRandomByteGenerator): () => number {
           `The secure source must return a Uint8Array of the ${SECURE_POOL_BYTES} bytes asked for`,
         );
       }
-      poolBytes.set(drawn);
+      if (pool === EMPTY_POOL) pool = new Uint32Array(SECURE_POOL_WORDS);
+      new Uint8Array(pool.buffer).set(drawn);
       next = 0;
     }
     return pool[next++];
